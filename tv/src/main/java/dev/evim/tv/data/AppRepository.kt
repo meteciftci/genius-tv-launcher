@@ -110,12 +110,15 @@ class AppRepository(private val context: Context) {
     internal fun clearAppCache(packageName: String) {
         check(canManageApp(packageName))
         if (!supportsCacheClear) throw CacheClearUnsupportedException()
-        // Komut reddedilirse bu TV'de seçenek gizlenir; ADB bağlantı hataları ayrı bildirilir.
-        try {
-            check(adb.shell("pm clear --cache-only $packageName").reportsSuccess())
+        // Yalnızca TV komutu tanımıyorsa seçenek gizlenir; tek bir uygulamadaki başarısızlık o uygulamanın hatasıdır
+        val output = try {
+            adb.shell("pm clear --cache-only $packageName")
         } catch (error: IllegalStateException) {
-            throw CacheClearUnsupportedException(error)
+            if (error.message.orEmpty().isUnsupportedOption()) throw CacheClearUnsupportedException(error)
+            throw error
         }
+        if (output.isUnsupportedOption()) throw CacheClearUnsupportedException()
+        check(output.reportsSuccess()) { "pm clear --cache-only başarısız: $output" }
     }
 
     internal fun forceStopApp(packageName: String) {
@@ -130,6 +133,9 @@ class AppRepository(private val context: Context) {
     }
 
     private fun String.reportsSuccess() = lineSequence().any { it.trim() == "Success" }
+
+    private fun String.isUnsupportedOption() =
+        contains("Unknown option", ignoreCase = true) || contains("--cache-only") && contains("Usage", ignoreCase = true)
 
     fun systemStatus(): SystemStatus {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)

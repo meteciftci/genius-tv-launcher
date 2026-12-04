@@ -64,15 +64,18 @@ class SmartHome(private val context: Context) {
      */
     fun load() {
         if (!stored.exists()) return load(JSONObject())
-        val json = runCatching { JSONObject(stored.readText()) }.getOrElse { error ->
+        val json = try {
+            JSONObject(stored.readText()).also { load(it) }
+        } catch (error: Exception) {
+            // Okunamayan ya da içeriği bozuk kayıt: sağlam kopya varsa ondan yüklenir
             val good = lastGood.takeIf { it.exists() } ?: throw error
             JSONObject(good.readText()).also { recovered ->
+                load(recovered)
                 // Bozuk dosya incelenebilsin diye kenara alınır; sonraki kayıtlar sağlam hâlin üzerine yapılır
                 stored.copyTo(File(stored.path + ".broken"), overwrite = true)
                 save(recovered)
             }
         }
-        load(json)
         runCatching { lastGood.writeBackupAtomically(json.toString().toByteArray(Charsets.UTF_8)) }
     }
 

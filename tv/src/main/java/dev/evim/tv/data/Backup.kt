@@ -272,7 +272,8 @@ internal class BackupCodeException : IOException()
 
 internal object BackupFormat {
     const val VERSION = 1
-    const val CODE_LENGTH = 6
+    /** Yedek parolası; dosya ele geçirilirse kaba kuvvetle denenmesi pahalı olsun diye rakam kodu değil. */
+    const val MIN_PASSWORD_LENGTH = 8
     private const val ITERATIONS = 600_000
     private const val SALT_BYTES = 16
     private const val NONCE_BYTES = 12
@@ -340,7 +341,7 @@ internal object BackupFormat {
     }
 
     private fun cipher(mode: Int, code: String, salt: ByteArray, nonce: ByteArray): Cipher {
-        require(code.length == CODE_LENGTH && code.all { it in '0'..'9' })
+        require(code.length >= MIN_PASSWORD_LENGTH)
         val password = code.toCharArray()
         val spec = PBEKeySpec(password, salt, ITERATIONS, 256)
         password.fill('\u0000')

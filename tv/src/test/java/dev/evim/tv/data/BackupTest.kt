@@ -51,7 +51,7 @@ class BackupTest {
     @Test
     fun encryptedRoundTripAndWrongCode() {
         val home = JSONObject("""{"eufy":[{"password":"test-cihaz-parolası"}]}""")
-        val code = "012345"
+        val code = "kumanda-2026"
         val text = BackupFormat.encode(snapshot.copy(smartHome = home), code)
         assertFalse(text.contains("test-cihaz-parolası"))
         assertFalse(text.contains("appVersion"))
@@ -62,7 +62,7 @@ class BackupTest {
         val restored = BackupFormat.decode(decrypted, unlocked = true) as BackupSnapshot
         assertEquals(home.toString(), restored.smartHome?.toString())
         assertEquals(launcher, restored.launcher.toBackupValues(launcherTypes::get))
-        assertThrows(BackupCodeException::class.java) { BackupFormat.decrypt(encrypted, "012346") }
+        assertThrows(BackupCodeException::class.java) { BackupFormat.decrypt(encrypted, "kumanda-2027") }
 
         val changed = encrypted.ciphertext.copyOf().apply { this[0] = (this[0].toInt() xor 1).toByte() }
         val corrupted = BackupDocument.Encrypted(encrypted.salt, encrypted.nonce, changed)

@@ -20,7 +20,8 @@ class HomeSwitchBlockedException : IllegalStateException()
 /** Kayıtlı Wi-Fi ağlarını kaydeden paketler ve son bağlanılan ağın işareti. */
 internal fun wifiNetworkOwners(adb: LocalAdb): List<Pair<String, Boolean>> {
     val ownerPattern = Regex("cname=(\\S+)")
-    return adb.shell("dumpsys wifi").lineSequence().mapNotNull { line ->
+    // Döküm günlerce açık kalan TV'de megabaytlarca olabilir; yalnızca ağ kayıt satırları alınır
+    return adb.shell("dumpsys wifi | grep 'cname='; true").lineSequence().mapNotNull { line ->
         val owner = ownerPattern.find(line)?.groupValues?.get(1) ?: return@mapNotNull null
         owner to line.contains("mostRecentlyConnected=true")
     }.toList()

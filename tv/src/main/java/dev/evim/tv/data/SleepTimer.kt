@@ -97,18 +97,26 @@ class SleepTimerReceiver : BroadcastReceiver() {
         if (!claimed) return
 
         val result = goAsync()
-        Thread({
+        // ADB kilidi ya da izin beklenirken komut uzayabilir; alıcı sistemin süresini (≈60 sn) aşmadan kapanır,
+        // komut arka planda sürmeye devam eder
+        val work = Thread({
             try {
                 timer.sleepNow()
             } catch (error: Exception) {
                 Log.w(TAG, "Kutu uyutulamadı", error)
+            }
+        }, TAG).apply { start() }
+        Thread({
+            try {
+                work.join(RECEIVER_LIMIT_MS)
             } finally {
                 result.finish()
             }
-        }, TAG).start()
+        }, "$TAG-watch").start()
     }
 
     private companion object {
         const val TAG = "SleepTimer"
+        const val RECEIVER_LIMIT_MS = 40_000L
     }
 }

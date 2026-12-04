@@ -409,11 +409,13 @@
     <string name="backup_home_skipped">Lite sürümünde akıllı ev bölümü atlanır.</string>
     <string name="backup_saved">Yedek kaydedildi</string>
     <string name="backup_restored">Ayarlar geri yüklendi</string>
-    <string name="backup_code_create">Yeni yedek PIN\'i</string>
-    <string name="backup_code_choose">Altı haneli bir yedek PIN\'i seçin</string>
+    <string name="backup_code_create">Yedek parolası</string>
+    <string name="backup_code_choose">En az 8 karakterlik bir parola seçin; aynısını ikinci kutuya da yazın. Parola olmadan yedek açılamaz.</string>
     <string name="backup_code_enter">Yedeğin kilidini aç</string>
-    <string name="backup_code_prompt">Bu yedek için seçtiğiniz altı haneli PIN\'i girin.</string>
-    <string name="backup_code_error">Yedek PIN\'i yanlış veya dosya hasarlı. PIN\'i tekrar girin.</string>
+    <string name="backup_code_prompt">Bu yedek için seçtiğiniz parolayı girin.</string>
+    <string name="backup_code_error">Parola yanlış veya dosya hasarlı. Parolayı tekrar girin.</string>
+    <string name="backup_code_short">Parola en az 8 karakter olmalı.</string>
+    <string name="backup_code_mismatch">İki parola aynı değil.</string>
     <string name="backup_version_error">Yedek biçiminin bu sürümü desteklenmiyor.</string>
     <string name="backup_invalid">Yedek dosyası geçersiz veya hasarlı.</string>
     <string name="backup_read_error">Yedek dosyası okunamadı.</string>

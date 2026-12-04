@@ -1,7 +1,10 @@
 package dev.evim.tv.ui
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.text.input.TextFieldValue
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -266,20 +269,18 @@ internal fun BackupDialog(vm: LauncherViewModel, initialFile: File? = null, onDi
 
     if (!busy) when (val entry = pin) {
         null -> Unit
-        is BackupPin.Create -> PinDialog(
+        is BackupPin.Create -> PasswordDialog(
             title = stringResource(R.string.backup_code_create),
-            subtitle = null,
-            create = true,
-            length = BackupFormat.CODE_LENGTH,
-            createPrompt = R.string.backup_code_choose,
+            subtitle = stringResource(R.string.backup_code_choose),
+            confirm = true,
             onSuccess = { save(entry.location, it) },
             onDismiss = { pin = null },
         )
         is BackupPin.Unlock -> key(entry) {
-            PinDialog(
+            PasswordDialog(
                 title = stringResource(R.string.backup_code_enter),
                 subtitle = stringResource(error ?: R.string.backup_code_prompt),
-                length = BackupFormat.CODE_LENGTH,
+                confirm = false,
                 onSuccess = { code ->
                     work(R.string.backup_read_error) {
                         val snapshot = withContext(Dispatchers.IO) { backup.unlock(entry.document, code) }
@@ -302,4 +303,36 @@ private fun backupDate(millis: Long): String {
     val context = LocalContext.current
     val date = Date(millis)
     return "${DateFormat.getDateFormat(context).format(date)} ${DateFormat.getTimeFormat(context).format(date)}"
+}
+
+/** Yedek parolası. [confirm] ise yeni parola iki kez yazdırılır; en az [BackupFormat.MIN_PASSWORD_LENGTH] karakter. */
+@Composable
+private fun PasswordDialog(title: String, subtitle: String, confirm: Boolean, onSuccess: (String) -> Unit, onDismiss: () -> Unit) {
+    var first by remember { mutableStateOf(TextFieldValue("")) }
+    var second by remember { mutableStateOf(TextFieldValue("")) }
+    var problem by remember { mutableStateOf<Int?>(null) }
+    val field = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { field.requestFocus() } }
+    Dialog(onDismissRequest = onDismiss) {
+        Panel(width = 440.dp) {
+            PanelHeader(title, subtitle, Icons.Rounded.Lock)
+            TextInput(first, { first = it; problem = null }, Modifier.focusRequester(field), secret = true)
+            if (confirm) {
+                Spacer(Modifier.height(10.dp))
+                TextInput(second, { second = it; problem = null }, secret = true)
+            }
+            problem?.let { PanelNote(stringResource(it)) }
+            PanelActions {
+                PillButton(stringResource(R.string.cancel), onClick = onDismiss)
+                PillButton(stringResource(R.string.done), primary = true) {
+                    problem = when {
+                        first.text.length < BackupFormat.MIN_PASSWORD_LENGTH -> R.string.backup_code_short
+                        confirm && first.text != second.text -> R.string.backup_code_mismatch
+                        else -> null
+                    }
+                    if (problem == null) onSuccess(first.text)
+                }
+            }
+        }
+    }
 }

@@ -84,7 +84,8 @@ internal class PhoneRemote(
                 request.reply(result.status, result.error)
             }
             "/$token/relay" -> {
-                if (!BuildConfig.SMART_HOME) return request.reply(404)
+                // Çocuk modunda akıllı ev TV'de gizli; telefondan da değiştirilemez
+                if (!BuildConfig.SMART_HOME || prefs.kidsModeEnabled) return request.reply(404)
                 val on = when (request.query) {
                     "on=1" -> true
                     "on=0" -> false
@@ -116,7 +117,7 @@ internal class PhoneRemote(
             apps.put(JSONObject().put("id", it.packageName).put("name", it.label).put("locked", it.packageName in locked))
         }
         return JSONObject().put("apps", apps).apply {
-            if (BuildConfig.SMART_HOME) {
+            if (BuildConfig.SMART_HOME && !prefs.kidsModeEnabled) {
                 val devices = JSONArray()
                 relays().forEach {
                     devices.put(JSONObject().put("id", it.key).put("name", it.name).put("on", it.on).put("reachable", it.reachable))
@@ -157,7 +158,10 @@ internal class PhoneRemote(
         intent.addCategory(Intent.CATEGORY_BROWSABLE)
         val pm = context.packageManager
         val browsers = pm.queryIntentActivities(Intent(intent).setData(Uri.parse("$scheme:")), PackageManager.MATCH_DEFAULT_ONLY)
-            .map { it.activityInfo.packageName }.distinct().filter(prefs::kidsModeAllows)
+            .map { it.activityInfo.packageName }.distinct()
+            // Android TV'nin "uygulama yok" sayfası tarayıcı sayılmaz; yoksa bağlantı açılmış gibi görünürdü
+            .filter { it != STUBS_PACKAGE && it != context.packageName }
+            .filter(prefs::kidsModeAllows)
         val preferred = intent.resolveActivity(pm)?.packageName
         for (browser in browsers.sortedBy { it != preferred }) {
             if (browser !in locked && start(Intent(intent).setPackage(browser))) return Result(200)
@@ -220,6 +224,7 @@ internal class PhoneRemote(
     override fun close() = server.close()
 
     companion object {
+        private const val STUBS_PACKAGE = "com.android.tv.frameworkpackagestubs"
         const val DEFAULT_PORT = 8765
         private const val MAIN_TIMEOUT_MS = 2_000L
         private const val RELAY_TIMEOUT_MS = 20_000L

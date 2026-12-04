@@ -587,6 +587,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                             }.getOrNull()
                         }
                     }
+                    // Açılamadıysa (kapı geçici olarak meşgul) bir sonraki sinyalde yeniden denenir
+                    if (request.enabled && remote == null) handled = null
                 }
                 if (request !== remoteRequest) {
                     remote?.close()
@@ -750,6 +752,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         // TV izin penceresinde cevap gelmezse el sıkışması zaman aşımına uğrayabilir.
         is AdbConnectException -> if (error.cause is SocketTimeoutException) R.string.adb_needs_permission else R.string.adb_off
         is CacheClearUnsupportedException -> R.string.app_cache_clear_unsupported
+        // Bağlantı kilidi meşgulken ya da izin beklenirken kısa denemeler doğrudan zaman aşımı fırlatır
+        is SocketTimeoutException -> R.string.adb_needs_permission
         else -> R.string.action_failed
     }
 

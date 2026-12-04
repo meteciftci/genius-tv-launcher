@@ -424,11 +424,13 @@
     <string name="backup_home_skipped">Lite skips the smart-home section.</string>
     <string name="backup_saved">Backup saved</string>
     <string name="backup_restored">Settings restored</string>
-    <string name="backup_code_create">New backup PIN</string>
-    <string name="backup_code_choose">Choose a six-digit backup PIN</string>
+    <string name="backup_code_create">Backup password</string>
+    <string name="backup_code_choose">Choose a password of at least 8 characters and type it again in the second box. The backup can\'t be opened without it.</string>
     <string name="backup_code_enter">Unlock backup</string>
-    <string name="backup_code_prompt">Enter the six-digit PIN you chose for this backup.</string>
-    <string name="backup_code_error">Wrong backup PIN or damaged file. Try the PIN again.</string>
+    <string name="backup_code_prompt">Enter the password you chose for this backup.</string>
+    <string name="backup_code_error">Wrong password or damaged file. Try the password again.</string>
+    <string name="backup_code_short">The password must be at least 8 characters.</string>
+    <string name="backup_code_mismatch">The two passwords don\'t match.</string>
     <string name="backup_version_error">This backup format version is unsupported.</string>
     <string name="backup_invalid">The backup file is invalid or damaged.</string>
     <string name="backup_read_error">Cannot read the backup file.</string>

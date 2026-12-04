@@ -140,17 +140,18 @@ fun AppMenu(
                         onClick = onLock,
                     )
                     if (onInfo != null) ListRow(stringResource(R.string.menu_app_info), icon = Icons.Rounded.Info, onClick = onInfo)
-                    if (canManage && vm.canClearAppCache) {
+                    // Kilitli kartta yönetim eylemleri PIN'siz yapılamasın: önce kilit (PIN ile) açılmalı
+                    if (canManage && !locked && vm.canClearAppCache) {
                         ListRow(stringResource(R.string.menu_clear_cache), icon = Icons.Rounded.CleaningServices) {
                             runAction(R.string.app_cache_cleared) { vm.clearAppCache(app, it) }
                         }
                     }
-                    if (canManage) {
+                    if (canManage && !locked) {
                         ListRow(stringResource(R.string.menu_force_stop), icon = Icons.Rounded.Stop) {
                             runAction(R.string.app_force_stopped) { vm.forceStopApp(app, it) }
                         }
                     }
-                    if (canUninstall) {
+                    if (canUninstall && !locked) {
                         ListRow(stringResource(R.string.uninstall_confirm), icon = Icons.Rounded.Delete, tint = EvimColors.Danger) {
                             confirmingUninstall = true
                         }
