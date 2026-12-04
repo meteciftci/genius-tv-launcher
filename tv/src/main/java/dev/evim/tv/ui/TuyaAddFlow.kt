@@ -177,8 +177,10 @@ private fun SelectDevices(vm: LauncherViewModel, select: TuyaStep.Select, focus:
                 try {
                     vm.addTuya(select.devices.filter { it.id in checked }, select.lan)
                     onDone()
+                } catch (error: CancellationException) {
+                    throw error
                 } catch (error: Exception) {
-                    saveError = error.homeEditMessage()
+                    saveError = error.homeEditMessage(vm.homeCredentialsLost)
                 } finally {
                     saving = false
                 }

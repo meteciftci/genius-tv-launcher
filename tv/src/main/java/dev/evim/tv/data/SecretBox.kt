@@ -93,26 +93,53 @@ class KeystoreCipher(private val alias: String) : SecretCipher {
     override fun encrypt(plain: ByteArray): ByteArray = encrypt(plain, allowKeyReplacement = true)
 
     internal fun encrypt(plain: ByteArray, allowKeyReplacement: Boolean): ByteArray = synchronized(lock) {
-        val store = keyStore()
-        var existingKey = false
+        var store: KeyStore? = null
+        var key: SecretKey? = null
+        fun sealWithExistingKey(): ByteArray? {
+            val activeStore = store ?: keyStore().also { store = it }
+            val existing = activeStore.readKey() ?: return null
+            key = existing
+            return SealedFormat.seal(plain, existing)
+        }
+
         try {
-            val key = store.readKey()
-            if (key != null) {
-                existingKey = true
-                return@synchronized SealedFormat.seal(plain, key)
+            val sealed = try {
+                sealWithExistingKey()
+            } catch (error: Exception) {
+                if (!error.isKeystoreServiceFailure()) throw error
+                Thread.sleep(RETRY_DELAY_MS)
+                sealWithExistingKey() ?: throw error
             }
-        } catch (error: Exception) {
-            val unusable = error is ProviderException || error is KeyStoreException ||
-                error is UnrecoverableEntryException || error is InvalidKeyException
-            if (!allowKeyReplacement || !unusable || (!existingKey && !store.containsAlias(alias))) throw error
-            store.deleteEntry(alias)
+            if (sealed != null) return@synchronized sealed
+        } catch (failure: Exception) {
+            val activeStore = store ?: throw failure
+            if (!allowKeyReplacement) throw failure
+            val unusable = failure.isUnusableKey() ||
+                failure.isKeystoreServiceFailure() && key?.failsDecryptSelfTest() == true
+            if (!unusable) throw failure
+            activeStore.deleteEntry(alias)
             return@synchronized SealedFormat.seal(plain, createKey())
         }
-        if (!allowKeyReplacement) throw missingKey(store, confirmLegacy = false)
-        if (usesLegacyKeystore && !store.confirmAliasMissing()) {
+        val activeStore = checkNotNull(store)
+        if (!allowKeyReplacement) throw missingKey(activeStore, confirmLegacy = false)
+        val missing = if (usesLegacyKeystore) activeStore.confirmAliasMissing() else !activeStore.containsAlias(alias)
+        if (!missing) {
             throw CredentialsUnavailableException(reason = Reason.TEMPORARY)
         }
         SealedFormat.seal(plain, createKey())
+    }
+
+    private fun Exception.isKeystoreServiceFailure() = hasCause<ProviderException>() || hasCause<KeyStoreException>()
+
+    private fun Exception.isUnusableKey() =
+        hasCause<InvalidKeyException>() || hasCause<UnrecoverableEntryException>()
+
+    // Aynı anahtarla üretilmiş bir örnek açılır; geçici hizmet hatası anahtarı silmek için yeterli değildir.
+    private fun SecretKey.failsDecryptSelfTest(): Boolean = try {
+        SealedFormat.open(SealedFormat.seal(ByteArray(0), this), this)
+        false
+    } catch (error: Exception) {
+        error.isUnusableKey() || error is CredentialsUnavailableException && error.reason == Reason.PERMANENT
     }
 
     override fun decrypt(sealed: ByteArray): ByteArray = synchronized(lock) {

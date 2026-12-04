@@ -18,6 +18,7 @@ import dev.evim.tv.LauncherViewModel
 import dev.evim.tv.R
 import dev.evim.tv.data.home.EufyCamera
 import dev.evim.tv.homeEditMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private sealed interface CameraStep {
@@ -54,8 +55,10 @@ internal fun EufyAddFlow(vm: LauncherViewModel, focus: FocusRequester, onDone: (
                     // Kendiliğinden bulunamadıysa adres sorulur; yazılan adreste de yoksa hata
                     EufyCamera.Check.UNREACHABLE -> if (ip == null) CameraStep.Ip(user, password) else CameraStep.Failed(R.string.camera_unreachable)
                 }
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
-                CameraStep.Failed(error.homeEditMessage())
+                CameraStep.Failed(error.homeEditMessage(vm.homeCredentialsLost))
             }
         }
     }

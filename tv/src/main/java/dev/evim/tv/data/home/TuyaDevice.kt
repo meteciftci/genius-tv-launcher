@@ -26,6 +26,8 @@ class TuyaDevice(
     private val realKey = localKey.toByteArray(Charsets.UTF_8)
     private val is34 = version == "3.4"
 
+    internal fun withAddress(ip: String, version: String) = TuyaDevice(id, ip, realKey.toString(Charsets.UTF_8), version)
+
     /** DP numarası → değer (Boolean, Int ya da String). */
     fun status(): Map<String, Any> = session { query() }
 

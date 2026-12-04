@@ -67,14 +67,17 @@ internal class SmartHomeState(
     private fun startHomePolling() {
         homeJob?.cancel()
         homeJob = scope.launch {
-            homeConfigured = homeIo {
-                runCatching { home.load() }
-                home.isConfigured
-            }
-            homeCredentialsLost = home.credentialsLost
-            if (!homeConfigured) homeDevices = emptyList()
-            while (isActive && homeConfigured && (homeVisible || remoteHomeActive())) {
-                homeDevices = present(homeIo { home.poll() })
+            var reload = true
+            while (isActive && (homeVisible || remoteHomeActive())) {
+                if (reload || !homeConfigured) {
+                    homeConfigured = homeIo {
+                        runCatching { home.load() }
+                        home.isConfigured
+                    }
+                    reload = false
+                }
+                homeDevices = if (homeConfigured) present(homeIo { home.poll() }) else emptyList()
+                homeConfigured = home.isConfigured
                 homeCredentialsLost = home.credentialsLost
                 delay(HOME_REFRESH_MS)
             }
@@ -105,7 +108,13 @@ internal class SmartHomeState(
     fun setPurifier(device: HomeDevice.Purifier, values: Map<String, String>) = updateDevice { home.setPurifier(device, values) }
 
     private fun updateDevice(action: () -> HomeDevice) {
-        scope.launch { applyDeviceUpdate(action) }
+        scope.launch {
+            try {
+                applyDeviceUpdate(action)
+            } catch (_: NoSuchElementException) {
+                // Cihaz komut gönderilmeden önce listeden kaldırılmış olabilir.
+            }
+        }
     }
 
     private suspend fun applyDeviceUpdate(action: () -> HomeDevice): HomeDevice {
@@ -130,7 +139,7 @@ internal class SmartHomeState(
             try {
                 editHome { home.remove(device.key) }
             } catch (error: Exception) {
-                Toast.makeText(app, error.homeEditMessage(), Toast.LENGTH_SHORT).show()
+                Toast.makeText(app, error.homeEditMessage(homeCredentialsLost), Toast.LENGTH_SHORT).show()
                 return@launch
             }
             prefs.forgetDevice(device.key)

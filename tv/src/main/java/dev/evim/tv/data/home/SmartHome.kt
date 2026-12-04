@@ -24,6 +24,9 @@ internal fun Exception.isHomeConfigFailure(): Boolean =
     this is CredentialsUnavailableException || this is GeneralSecurityException ||
         this is ProviderException || this is IOException || this is JSONException
 
+internal fun Exception.isHomeCredentialLoss(): Boolean =
+    this is CredentialsUnavailableException && (reason == Reason.PERMANENT || reason == Reason.INVALID_FORMAT)
+
 /** Evim satırında gösterilen cihazlar; [reachable] false ise son denemede cevap vermedi. */
 @Immutable
 sealed interface HomeDevice {
@@ -89,7 +92,7 @@ class SmartHome internal constructor(
      */
     fun load() {
         if (!stored.exists()) {
-            publish(Devices())
+            loadLastGood(null, null, null)
             return
         }
         var text: String? = null
@@ -107,32 +110,27 @@ class SmartHome internal constructor(
         persistLoaded(config)
     }
 
-    private fun loadLastGood(raw: JSONObject?, text: String?, primaryError: Exception) {
-        val recovered = try {
-            readLastGood()
-        } catch (backupError: Exception) {
-            if (!backupError.isHomeConfigFailure()) throw backupError
-            if (backupError !== primaryError) primaryError.addSuppressed(backupError)
-            if (backupError is CredentialsUnavailableException) credentialsLost = true
-            null
-        }
+    private fun loadLastGood(raw: JSONObject?, text: String?, primaryError: Exception?) {
+        val recovered = recoverLastGood(primaryError)
         if (recovered == null) {
-            if (primaryError is CredentialsUnavailableException) credentialsLost = true
-            throw primaryError
+            if (primaryError != null) throw primaryError
+            publish(Devices())
+            return
         }
 
-        val temporary = primaryError is IOException ||
-            primaryError is CredentialsUnavailableException && primaryError.reason == Reason.TEMPORARY
+        val temporary = primaryError != null && primaryError !is JSONException && !primaryError.isHomeCredentialLoss()
         // Geçici hatada çalışan cihazların ya da ana dosyanın yerini eski bir kopya almaz.
-        if (!temporary || !isConfigured) publish(recovered.devices) else credentialsLost = false
-        if (temporary || text == null) return
+        if (!temporary || !isConfigured) publish(recovered.devices)
+        if (temporary) return
         bestEffortWrite {
-            val broken = if (raw == null) {
-                HomeSecrets.sealUnreadableCopy(text) { encrypt(it, recovered.preserveKey) }
-            } else {
-                HomeSecrets.stripPlaintextSecrets(raw)
+            if (text != null) {
+                val broken = if (raw == null) {
+                    HomeSecrets.sealUnreadableCopy(text) { encrypt(it, recovered.preserveKey) }
+                } else {
+                    HomeSecrets.stripPlaintextSecrets(raw)
+                }
+                File(stored.path + ".broken").writeConfig(broken)
             }
-            File(stored.path + ".broken").writeConfig(broken)
             if (!recovered.needsRewrite) stored.writeConfig(recovered.raw)
             persistLoaded(recovered)
         }
@@ -154,6 +152,23 @@ class SmartHome internal constructor(
     private fun readLastGood(): Config? =
         if (lastGood.exists()) parseConfig(JSONObject(lastGood.readText())) else null
 
+    private fun recoverLastGood(primaryError: Exception?): Config? {
+        val recovered = try {
+            readLastGood()
+        } catch (backupError: Exception) {
+            if (!backupError.isHomeCredentialLoss() && backupError !is JSONException) throw backupError
+            if (primaryError != null && backupError !== primaryError) primaryError.addSuppressed(backupError)
+            if (primaryError == null || primaryError is JSONException) {
+                if (backupError.isHomeCredentialLoss()) credentialsLost = true
+                throw primaryError ?: backupError
+            }
+            null
+        }
+        if (recovered != null) credentialsLost = false
+        else if (primaryError?.isHomeCredentialLoss() == true) credentialsLost = true
+        return recovered
+    }
+
     private fun parseConfig(raw: JSONObject): Config {
         val opened = HomeSecrets.open(raw, cipher)
         val (devices, removedFeeders) = parseDevices(opened)
@@ -174,22 +189,20 @@ class SmartHome internal constructor(
      * temizlenerek yeni eklemelerle kurtarma yapılır.
      */
     private fun readConfigForEdit(allowReset: Boolean = false): Pair<JSONObject, Boolean> {
-        if (!stored.exists()) return JSONObject() to false
-        val raw = JSONObject(stored.readText())
+        val source = if (stored.exists()) stored else lastGood
+        if (!source.exists()) return JSONObject() to false
+        val raw = JSONObject(source.readText())
         return try {
-            HomeSecrets.open(raw, cipher) to HomeSecrets.hasSealedSecrets(raw)
+            val opened = HomeSecrets.open(raw, cipher)
+            credentialsLost = false
+            opened to HomeSecrets.hasSealedSecrets(raw)
         } catch (error: CredentialsUnavailableException) {
-            if (error.reason == Reason.TEMPORARY) throw error
-            credentialsLost = true
-            val recovered = try {
-                readLastGood()
-            } catch (backupError: CredentialsUnavailableException) {
-                if (backupError.reason == Reason.TEMPORARY) throw backupError
-                null
-            } catch (_: JSONException) {
+            if (!error.isHomeCredentialLoss()) throw error
+            val recovered = if (source == stored) recoverLastGood(error) else {
+                credentialsLost = true
                 null
             }
-            if (recovered == null && (!allowReset || error.reason != Reason.PERMANENT)) throw error
+            if (recovered == null && !allowReset) throw error
             File(stored.path + ".locked").writeConfig(HomeSecrets.stripPlaintextSecrets(raw))
             if (recovered != null) recovered.opened to recovered.preserveKey else HomeSecrets.stripLocked(raw) to false
         }
@@ -213,7 +226,7 @@ class SmartHome internal constructor(
 
     // Yazma tamamlanana kadar diskteki okunabilir kayıt aynı anahtara bağlı kalır.
     private fun encrypt(plain: ByteArray, preserveKey: Boolean): ByteArray =
-        if (preserveKey && cipher is KeystoreCipher) cipher.encrypt(plain, allowKeyReplacement = false)
+        if (cipher is KeystoreCipher) cipher.encrypt(plain, allowKeyReplacement = !preserveKey && !hasRecoverableSecrets())
         else cipher.encrypt(plain)
 
     private fun saveAndPublish(json: JSONObject, preserveKey: Boolean) {
@@ -229,12 +242,13 @@ class SmartHome internal constructor(
         } catch (error: CredentialsUnavailableException) {
             throw JSONException("Yedekteki akıllı ev anahtarları açılamadı").apply { initCause(error) }
         }
-        val preserveKey = HomeSecrets.hasSealedSecrets(config) || stored.hasRecoverableSecrets() || lastGood.hasRecoverableSecrets()
-        saveAndPublish(opened, preserveKey)
+        saveAndPublish(opened, HomeSecrets.hasSealedSecrets(config))
         lastScan = 0L
         lastDysonScan = 0L
         lastCameraScan = 0L
     }
+
+    internal fun hasRecoverableSecrets(): Boolean = stored.hasRecoverableSecrets() || lastGood.hasRecoverableSecrets()
 
     private fun File.hasRecoverableSecrets(): Boolean {
         if (!exists()) return false
@@ -244,9 +258,13 @@ class SmartHome internal constructor(
             HomeSecrets.open(raw, cipher)
             true
         } catch (error: CredentialsUnavailableException) {
-            error.reason != Reason.PERMANENT
+            error.reason == Reason.TEMPORARY
         } catch (_: JSONException) {
             false
+        } catch (_: ProviderException) {
+            true
+        } catch (_: GeneralSecurityException) {
+            true
         }
     }
 
@@ -290,7 +308,7 @@ class SmartHome internal constructor(
 
     /** Cihazı ayar dosyasından siler; anahtarı da onunla gider. */
     fun remove(key: String) {
-        if (!stored.exists()) return
+        if (!stored.exists() && !lastGood.exists()) return
         val (json, preserveKey) = readConfigForEdit()
         for ((list, id) in listOf("tuya" to "id", "dyson" to "serial", "eufy" to "id")) {
             val kept = json.optJSONArray(list).objects().filter { it.optString(id) != key }
@@ -366,6 +384,13 @@ class SmartHome internal constructor(
 
     /** Tüm cihazları sorar; cevap vermeyenler [HomeDevice.reachable] = false olarak döner. */
     fun poll(): List<HomeDevice> {
+        if (credentialsLost) {
+            try {
+                load()
+            } catch (error: Exception) {
+                if (!error.isHomeConfigFailure()) throw error
+            }
+        }
         var tuyaDevices = pollTuya(tuya)
         // Cevap vermeyen varsa adresi değişmiş olabilir: ağ dinlenir, adresi değişenler yeniden sorulur
         val unreachable = tuyaDevices.filter { !it.reachable }.map { it.key }.toSet()
@@ -403,12 +428,17 @@ class SmartHome internal constructor(
             id in keys && tuya[id]?.let { lan.ip != it.ip } == true
         }
         if (changes.isEmpty()) return false
-        return updateDiscoveredAddresses("tuya") { entry ->
+        devices = devices.copy(tuya = tuya.mapValues { (id, entry) ->
+            val lan = changes[id] ?: return@mapValues entry
+            entry.copy(ip = lan.ip, device = entry.device.withAddress(lan.ip, lan.version))
+        })
+        updateDiscoveredAddresses("tuya") { entry ->
             val lan = changes[entry.getString("id")] ?: return@updateDiscoveredAddresses false
             if (!entry.updateIp(lan.ip)) return@updateDiscoveredAddresses false
             entry.put("version", lan.version)
             true
         }
+        return true
     }
 
     /** Cevap vermeyen kameraları P2P kimlikleriyle ev ağında arar; adresi değişen bulunduysa true. */
@@ -421,9 +451,14 @@ class SmartHome internal constructor(
             found[entry.did]?.takeIf { it != entry.camera.ip }?.let { entry.did to it }
         }.toMap()
         if (changes.isEmpty()) return false
-        return updateDiscoveredAddresses("eufy") { entry ->
+        devices = devices.copy(cameras = cameras.mapValues { (_, entry) ->
+            val ip = changes[entry.did] ?: return@mapValues entry
+            entry.copy(camera = entry.camera.withAddress(ip))
+        })
+        updateDiscoveredAddresses("eufy") { entry ->
             entry.updateIp(changes[entry.optString("did")])
         }
+        return true
     }
 
     private fun rediscoverDyson(serials: Set<String>): Boolean {
@@ -435,9 +470,14 @@ class SmartHome internal constructor(
             serial in serials && dyson[serial]?.let { ip != it.ip } == true
         }
         if (changes.isEmpty()) return false
-        return updateDiscoveredAddresses("dyson") { entry ->
+        devices = devices.copy(dyson = dyson.mapValues { (serial, entry) ->
+            val ip = changes[serial] ?: return@mapValues entry
+            entry.copy(ip = ip, device = entry.device.withAddress(ip))
+        })
+        updateDiscoveredAddresses("dyson") { entry ->
             entry.updateIp(changes[entry.getString("serial")])
         }
+        return true
     }
 
     private fun JSONObject.updateIp(ip: String?): Boolean {
@@ -446,25 +486,19 @@ class SmartHome internal constructor(
         return true
     }
 
-    private fun updateDiscoveredAddresses(section: String, update: (JSONObject) -> Boolean): Boolean {
-        if (!stored.exists()) return false
-        return try {
+    private fun updateDiscoveredAddresses(section: String, update: (JSONObject) -> Boolean) = bestEffortWrite {
+        if (stored.exists()) {
             val raw = JSONObject(stored.readText())
             var changed = false
             for (entry in raw.deviceList(section)) {
                 if (update(entry)) changed = true
             }
-            if (!changed) return false
+            if (!changed) return@bestEffortWrite
             val config = parseConfig(raw)
+            credentialsLost = false
             // Adresler şifreli alanın dışında; mevcut şifreli alan aynı kalabilir.
             val sealed = if (config.needsRewrite) save(config.opened, config.preserveKey) else raw.also { stored.writeConfig(it) }
-            publish(config.devices)
             writeLastGood(sealed)
-            true
-        } catch (error: Exception) {
-            if (!error.isHomeConfigFailure()) throw error
-            credentialsLost = true
-            false
         }
     }
 
@@ -517,13 +551,13 @@ class SmartHome internal constructor(
         val preserveKey get() = HomeSecrets.hasSealedSecrets(raw)
     }
 
-    private class Devices(
+    private data class Devices(
         val tuya: Map<String, TuyaEntry> = emptyMap(),
         val dyson: Map<String, DysonEntry> = emptyMap(),
         val cameras: Map<String, CameraEntry> = emptyMap(),
     )
 
-    private class TuyaEntry(
+    private data class TuyaEntry(
         val name: String,
         val kind: TuyaKind,
         val switchDp: String,
@@ -531,9 +565,9 @@ class SmartHome internal constructor(
         val device: TuyaDevice,
     )
 
-    private class DysonEntry(val name: String, val ip: String, val device: DysonDevice)
+    private data class DysonEntry(val name: String, val ip: String, val device: DysonDevice)
 
-    private class CameraEntry(val name: String, val did: String, val camera: EufyCamera)
+    private data class CameraEntry(val name: String, val did: String, val camera: EufyCamera)
 
     companion object {
         // Widget ve erişilebilirlik servisi cihazlarla ve ayar dosyasıyla aynı sıradan çalışır.

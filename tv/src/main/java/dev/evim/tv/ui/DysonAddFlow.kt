@@ -194,8 +194,10 @@ private fun SelectDevices(vm: LauncherViewModel, select: DysonStep.Select, focus
                 try {
                     vm.addDyson(select.devices.filter { it.serial in checked }, select.ips)
                     onDone()
+                } catch (error: CancellationException) {
+                    throw error
                 } catch (error: Exception) {
-                    saveError = error.homeEditMessage()
+                    saveError = error.homeEditMessage(vm.homeCredentialsLost)
                 } finally {
                     saving = false
                 }

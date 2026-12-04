@@ -26,9 +26,9 @@ import dev.evim.tv.data.RamInfo
 import dev.evim.tv.data.SwitchCheck
 import dev.evim.tv.data.SystemStatus
 import dev.evim.tv.data.Weather
-import dev.evim.tv.data.CredentialsUnavailableException
 import dev.evim.tv.data.home.CameraFeed
 import dev.evim.tv.data.home.isHomeConfigFailure
+import dev.evim.tv.data.home.isHomeCredentialLoss
 import dev.evim.tv.data.home.DysonAccountDevice
 import dev.evim.tv.data.home.DysonChallenge
 import dev.evim.tv.data.home.EufyCamera
@@ -50,9 +50,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 @StringRes
-internal fun Exception.homeEditMessage(): Int = when {
-    this is CredentialsUnavailableException && reason == CredentialsUnavailableException.Reason.PERMANENT ->
-        R.string.home_credentials_lost
+internal fun Exception.homeEditMessage(credentialsLost: Boolean): Int = when {
+    credentialsLost && isHomeCredentialLoss() -> R.string.home_credentials_lost
     isHomeConfigFailure() -> R.string.action_failed
     else -> throw this
 }

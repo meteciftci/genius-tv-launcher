@@ -26,7 +26,7 @@ class SmartHomeLoadTest {
     private class FakeCipher : SecretCipher {
         private val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         var encryptFailure: Exception? = null
-        var decryptFailure: CredentialsUnavailableException? = null
+        var decryptFailure: Exception? = null
         var decryptCalls = 0
 
         override fun encrypt(plain: ByteArray): ByteArray {
@@ -100,6 +100,7 @@ class SmartHomeLoadTest {
 
         assertThrows(JSONException::class.java) { home.load() }
 
+        assertFalse(home.credentialsLost)
         assertEquals(setOf("current-relay"), home.tuyaIds)
         assertEquals(setOf("current-dyson"), home.dysonSerials)
         assertTrue(home.hasCamera("current-camera"))
@@ -169,7 +170,94 @@ class SmartHomeLoadTest {
 
         assertEquals(setOf("current-relay"), home.tuyaIds)
         assertEquals(before, primary.readText())
+        assertFalse(home.credentialsLost)
         assertFalse(File(folder.root, "home.json.locked").exists())
+    }
+
+    @Test
+    fun lastGoodProtectsTheKeyWhenPrimaryHasNoSealedSecrets() {
+        val primary = folder.newFile("home.json")
+        val good = folder.newFile("home.json.good")
+        val cipher = FakeCipher()
+        primary.writeText(config("current").toString())
+        good.writeText(HomeSecrets.seal(config("older"), cipher).toString())
+        val home = home(primary, cipher)
+
+        assertTrue(home.hasRecoverableSecrets())
+        cipher.decryptFailure = CredentialsUnavailableException(reason = Reason.TEMPORARY)
+        assertTrue(home.hasRecoverableSecrets())
+        cipher.decryptFailure = CredentialsUnavailableException(reason = Reason.PERMANENT)
+        assertFalse(home.hasRecoverableSecrets())
+        cipher.decryptFailure = CredentialsUnavailableException(reason = Reason.INVALID_FORMAT)
+        assertFalse(home.hasRecoverableSecrets())
+    }
+
+    @Test
+    fun invalidEnvelopeAllowsAddAfterWritingLockedCopy() {
+        val primary = folder.newFile("home.json")
+        val cipher = FakeCipher()
+        val invalid = HomeSecrets.seal(config("current"), cipher).put("secrets_version", -1)
+        primary.writeText(invalid.toString())
+        val home = home(primary, cipher)
+
+        val error = assertThrows(CredentialsUnavailableException::class.java) { home.load() }
+        assertEquals(Reason.INVALID_FORMAT, error.reason)
+        assertTrue(home.credentialsLost)
+
+        home.addCamera("Yeni kamera", EufyCamera("192.168.1.41", "user", "password"), "user", "password", null)
+
+        val locked = JSONObject(File(folder.root, "home.json.locked").readText())
+        assertEquals(invalid.getString("secrets"), locked.getString("secrets"))
+        assertEquals("Yeni kamera", home.exportConfig().getJSONArray("eufy").getJSONObject(0).getString("name"))
+        assertFalse(home.credentialsLost)
+    }
+
+    @Test
+    fun unreadableLastGoodBlocksResetWithoutReportingCredentialLoss() {
+        val primary = folder.newFile("home.json")
+        val good = folder.newFile("home.json.good")
+        val cipher = FakeCipher()
+        val sealed = HomeSecrets.seal(config("current"), cipher)
+        val backup = sealed.toString()
+        val invalid = sealed.put("secrets_version", -1).toString()
+        primary.writeText(invalid)
+        good.writeText(backup)
+        val home = home(primary, cipher)
+
+        for (failure in listOf(CredentialsUnavailableException(reason = Reason.TEMPORARY), ProviderException(), IOException())) {
+            cipher.decryptFailure = failure
+            assertEquals(failure, assertThrows(Exception::class.java) { home.load() })
+            assertEquals(failure, assertThrows(Exception::class.java) {
+                home.addCamera("Yeni kamera", EufyCamera("192.168.1.41", "user", "password"), "user", "password", null)
+            })
+            assertFalse(home.credentialsLost)
+            assertEquals(invalid, primary.readText())
+            assertEquals(backup, good.readText())
+            assertFalse(File(folder.root, "home.json.locked").exists())
+        }
+
+        cipher.decryptFailure = null
+        home.addCamera("Yeni kamera", EufyCamera("192.168.1.41", "user", "password"), "user", "password", null)
+        assertEquals(setOf("current-relay"), home.tuyaIds)
+        assertFalse(home.credentialsLost)
+    }
+
+    @Test
+    fun laterSuccessfulLoadClearsCredentialWarning() {
+        val primary = folder.newFile("home.json")
+        val cipher = FakeCipher()
+        primary.writeText(HomeSecrets.seal(config("current"), cipher).toString())
+        val home = home(primary, cipher)
+        cipher.decryptFailure = CredentialsUnavailableException(reason = Reason.PERMANENT)
+
+        assertThrows(CredentialsUnavailableException::class.java) { home.load() }
+        assertTrue(home.credentialsLost)
+
+        cipher.decryptFailure = null
+        home.load()
+
+        assertEquals(setOf("current-relay"), home.tuyaIds)
+        assertFalse(home.credentialsLost)
     }
 
     @Test
