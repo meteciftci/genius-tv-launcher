@@ -23,6 +23,7 @@ import dev.evim.tv.R
 import dev.evim.tv.data.home.DysonAccountDevice
 import dev.evim.tv.data.home.DysonChallenge
 import dev.evim.tv.data.home.DysonCloudException
+import dev.evim.tv.homeEditMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -159,6 +160,7 @@ private fun SelectDevices(vm: LauncherViewModel, select: DysonStep.Select, focus
     val added = remember { vm.dysonAddedSerials }
     var checked by remember { mutableStateOf(select.devices.map { it.serial }.toSet()) }
     var saving by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
 
     if (select.devices.isEmpty()) {
@@ -187,11 +189,21 @@ private fun SelectDevices(vm: LauncherViewModel, select: DysonStep.Select, focus
         PillButton(stringResource(R.string.tuya_add_selected, checked.size), primary = true) {
             if (saving || checked.isEmpty()) return@PillButton
             saving = true
+            saveError = null
             scope.launch {
-                vm.addDyson(select.devices.filter { it.serial in checked }, select.ips)
-                onDone()
+                try {
+                    vm.addDyson(select.devices.filter { it.serial in checked }, select.ips)
+                    onDone()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    saveError = error.homeEditMessage(vm.homeCredentialsLost)
+                } finally {
+                    saving = false
+                }
             }
         }
     }
     if (saving) PanelNote(stringResource(R.string.working), EvimColors.Accent)
+    saveError?.let { PanelNote(stringResource(it), EvimColors.Danger) }
 }

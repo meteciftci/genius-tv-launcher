@@ -44,6 +44,8 @@ class DysonDevice(
     private val commandTopic = "$productType/$serial/command"
     private val statusTopic = "$productType/$serial/status/current"
 
+    internal fun withAddress(ip: String) = DysonDevice(serial, credential, productType, ip)
+
     fun state(): DysonState = session { readState() }
 
     /** Örn. mapOf("fpwr" to "ON"); ardından güncel durumu döner. */

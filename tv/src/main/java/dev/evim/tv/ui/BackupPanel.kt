@@ -40,6 +40,7 @@ import dev.evim.tv.data.BackupFormat
 import dev.evim.tv.data.BackupInvalidException
 import dev.evim.tv.data.BackupSnapshot
 import dev.evim.tv.data.BackupVersionException
+import dev.evim.tv.data.CredentialsUnavailableException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -90,6 +91,7 @@ internal fun BackupDialog(vm: LauncherViewModel, initialFile: File? = null, onDi
                     is BackupVersionException -> R.string.backup_version_error
                     is BackupInvalidException -> R.string.backup_invalid
                     is BackupCodeException -> R.string.backup_code_error
+                    is CredentialsUnavailableException -> R.string.home_credentials_lost
                     else -> failure
                 }
                 if (failed !is BackupCodeException) pin = null

@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -108,6 +109,9 @@ fun HomeWidget(vm: LauncherViewModel, modifier: Modifier = Modifier) {
     BackHandler(enabled = movingKey != null && !showAll) { movingKey = null }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (vm.homeCredentialsLost) {
+            CredentialsLostCard()
+        }
         // Cihaz yoksa widget hiç görünmez; ekleme Evim kutusundan
         val devices = vm.homeDevices
         val limit = vm.widgetLimit
@@ -377,6 +381,24 @@ private fun CompactContent(device: HomeDevice) {
     }
 }
 
+
+@Composable
+private fun CredentialsLostCard() {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(EvimColors.ChipSolid, CardShape)
+            .border(1.dp, EvimColors.Warning.copy(alpha = 0.55f), CardShape)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Text(
+            stringResource(R.string.home_credentials_lost),
+            color = EvimColors.Warning,
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+        )
+    }
+}
 
 @Composable
 private fun OtherCard(count: Int, onClick: () -> Unit) {

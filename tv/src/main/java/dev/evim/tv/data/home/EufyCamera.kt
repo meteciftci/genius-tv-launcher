@@ -14,6 +14,8 @@ import java.security.MessageDigest
  */
 class EufyCamera(val ip: String, private val user: String, private val password: String) {
 
+    internal fun withAddress(ip: String) = EufyCamera(ip, user, password)
+
     /** ExoPlayer'a verilecek adres; kullanıcı adı ve parola adresin içinde, özel karakterleri kaçırılmış. */
     val streamUrl: String get() = "rtsp://${Uri.encode(user)}:${Uri.encode(password)}@$ip:$PORT/$PATH"
 

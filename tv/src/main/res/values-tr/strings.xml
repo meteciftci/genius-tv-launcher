@@ -11,6 +11,7 @@
 
     <string name="home_title">Evim</string>
     <string name="home_add_device">  ·  cihaz ekle</string>
+    <string name="home_credentials_lost">Kayıtlı akıllı ev anahtarları bu cihazda okunamıyor. Cihazlarınızı yeniden ekleyin.</string>
     <string name="smart_home_title">Akıllı ev</string>
     <string name="smart_home_subtitle">Cihazlar buluttan değil, ev ağınızdan yönetilir.</string>
     <string name="smart_home_add">Cihaz ekle</string>
