@@ -419,4 +419,7 @@
     <string name="backup_read_error">Yedek dosyası okunamadı.</string>
     <string name="backup_write_error">Yedek kaydedilemedi. Hedefe erişilebildiğini ve yeterli alan olduğunu kontrol edin.</string>
     <string name="backup_restore_error">Yedek geri yüklenemedi.</string>
+    <string name="files_subtitles_off">Kapalı</string>
+    <string name="files_resume_hint">%1$s konumundan devam ediliyor</string>
+    <string name="files_start_over">Baştan başlat</string>
 </resources>

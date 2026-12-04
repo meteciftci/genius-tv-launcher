@@ -434,4 +434,7 @@
     <string name="backup_read_error">Cannot read the backup file.</string>
     <string name="backup_write_error">Cannot save the backup. Check that the destination is available and has space.</string>
     <string name="backup_restore_error">Could not restore the backup.</string>
+    <string name="files_subtitles_off">Off</string>
+    <string name="files_resume_hint">Resuming from %1$s</string>
+    <string name="files_start_over">Start over</string>
 </resources>
