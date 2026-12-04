@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -72,6 +73,8 @@ import androidx.tv.material3.Surface
 import kotlinx.coroutines.flow.first
 import java.util.Calendar
 
+// Son kartta sağ oku durdurmak için FocusRequester.Cancel
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun HomeScreen(vm: LauncherViewModel) {
     var focused by remember { mutableStateOf<LauncherApp?>(null) }
@@ -229,9 +232,12 @@ fun HomeScreen(vm: LauncherViewModel) {
                         app = app,
                         moving = movingPackage == app.packageName,
                         locked = app.packageName in vm.lockedApps,
-                        modifier = if (index == 0) {
-                            Modifier.focusRequester(firstCard).focusProperties { up = weatherFocus }
-                        } else Modifier,
+                        modifier = when (index) {
+                            0 -> Modifier.focusRequester(firstCard).focusProperties { up = weatherFocus }
+                            // Satırın sonunda sağ ok yerinde kalsın; yoksa odak en yakın öğeye, sağ üstteki Boşalt'a sıçrıyor
+                            vm.apps.lastIndex -> Modifier.focusProperties { right = FocusRequester.Cancel }
+                            else -> Modifier
+                        },
                         onFocused = { focused = app },
                         onClick = {
                             if (movingPackage != null) movingPackage = null else open(app)
