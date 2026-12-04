@@ -1,5 +1,7 @@
 package dev.evim.tv.data
 
+import android.content.ComponentName
+import dev.evim.tv.RemoteKeyService
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
@@ -36,7 +38,7 @@ class RemoteKeys(private val context: Context) {
         }
     }
 
-    private val component get() = "${context.packageName}/${context.packageName}.RemoteKeyService"
+    private val component get() = ComponentName(context, RemoteKeyService::class.java).flattenToString()
 
     /** ADB gerektirmez; ayar herkesin okuyabildiği bir değer. */
     val serviceEnabled: Boolean

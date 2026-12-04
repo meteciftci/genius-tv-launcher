@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.toArgb
  * İstanbul. Launcher'a `--ez demo true` ile istek gelince etkinleşir, süreç kapanana kadar sürer; hiçbir ayar yazılmaz.
  *
  * ```
- * adb shell am start -n dev.evim.tv/.MainActivity --ez demo true
+ * adb shell am start -n com.meteciftci.geniustvlauncher/dev.evim.tv.MainActivity --ez demo true
  * ```
  */
 object DemoMode {

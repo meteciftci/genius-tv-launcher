@@ -1,5 +1,7 @@
 package dev.evim.tv.data
 
+import android.content.ComponentName
+import dev.evim.tv.MainActivity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -14,7 +16,7 @@ sealed interface SwitchCheck {
 }
 
 /**
- * Home tuşunu Genius Launcher ile Google TV arasında değiştirir (tools/mibox/ana_ekran.sh'nin uygulama içi hali).
+ * Home tuşunu Genius TV Launcher ile Google TV arasında değiştirir (tools/mibox/ana_ekran.sh'nin uygulama içi hali).
  * Google TV kendi ana ekranı açıkken başka launcher'ları yok sayar; bu yüzden kapatılır (kaldırılmaz).
  * Eski Android TV'nin (Android 9, Mi Box S 1. nesil) ana ekranı da sistem önceliğiyle her zaman kazanır;
  * o da aynı şekilde kapatılır. Hangisi yüklüyse yalnızca ona dokunulur.
@@ -50,7 +52,8 @@ class HomeSwitch(private val context: Context) {
     }
 
     fun toGenius() {
-        val self = "${context.packageName}/.MainActivity"
+        // applicationId paket adından (dev.evim.tv) farklı olduğu için ".MainActivity" kısaltması kullanılamaz
+        val self = ComponentName(context, MainActivity::class.java).flattenToShortString()
         val installed = installedPackages(adb)
         adb.shell("cmd package set-home-activity $self")
         if (SETUP_PACKAGE in installed) adb.shell("pm disable-user --user 0 $SETUP_PACKAGE")

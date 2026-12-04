@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BluetoothDisabled
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.NetworkWifi1Bar
 import androidx.compose.material.icons.rounded.NetworkWifi2Bar
 import androidx.compose.material.icons.rounded.NetworkWifi3Bar
@@ -40,6 +41,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -52,20 +54,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import dev.evim.tv.LauncherViewModel
-import dev.evim.tv.data.weatherDescription
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 @Composable
-fun TopBar(vm: LauncherViewModel, onWeatherClick: () -> Unit, onSmartHome: () -> Unit, onGeniusSettings: () -> Unit, onPhoneRemote: () -> Unit, onRestart: () -> Unit) {
+fun TopBar(
+    vm: LauncherViewModel,
+    onSmartHome: () -> Unit,
+    onGeniusSettings: () -> Unit,
+    onPhoneRemote: () -> Unit,
+    onCleanup: () -> Unit,
+    onRestart: () -> Unit,
+    firstActionModifier: Modifier = Modifier,
+) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -84,25 +94,24 @@ fun TopBar(vm: LauncherViewModel, onWeatherClick: () -> Unit, onSmartHome: () ->
     val dateFormat = remember(locale) { SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), locale) }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Chip(endPadding = 4.dp) {
+        Chip {
             Text(timeFormat.format(Date(now)), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(8.dp))
             Text(dateFormat.format(Date(now)), color = EvimColors.TextDim, fontSize = 11.sp)
-            Spacer(Modifier.width(8.dp))
-            // Basınca saatlik ve 7 günlük hava durumu paneli açılır
-            val weather = vm.weather
-            val description = weather?.let { w -> weatherDescription(w.code)?.let { stringResource(it) } }
-            ChipButton(
-                text = if (weather == null) vm.city.name else listOfNotNull("${weather.symbol}  ${weather.temperature}°", description, vm.city.name).joinToString("  ·  "),
-                onClick = onWeatherClick,
-            )
         }
         Spacer(Modifier.weight(1f))
         if (BuildConfig.SMART_HOME) {
-            HomeChip(vm = vm, onClick = onSmartHome)
+            HomeChip(vm = vm, onClick = onSmartHome, modifier = firstActionModifier)
             Spacer(Modifier.width(8.dp))
         }
-        ShortcutsChip(vm = vm, onGeniusSettings = onGeniusSettings, onPhoneRemote = onPhoneRemote, onRestart = onRestart)
+        ShortcutsChip(
+            vm = vm,
+            onGeniusSettings = onGeniusSettings,
+            onPhoneRemote = onPhoneRemote,
+            onCleanup = onCleanup,
+            onRestart = onRestart,
+            wifiModifier = if (BuildConfig.SMART_HOME) Modifier else firstActionModifier,
+        )
         Spacer(Modifier.width(8.dp))
         RamChip(vm = vm)
     }
@@ -110,11 +119,11 @@ fun TopBar(vm: LauncherViewModel, onWeatherClick: () -> Unit, onSmartHome: () ->
 
 /** Evim kutusu: akıllı ev panelini açar; cihaz yokken eklemeye çağırır. */
 @Composable
-private fun HomeChip(vm: LauncherViewModel, onClick: () -> Unit) {
+private fun HomeChip(vm: LauncherViewModel, onClick: () -> Unit, modifier: Modifier) {
     val devices = vm.homeDevices
     Surface(
         onClick = onClick,
-        modifier = Modifier.height(32.dp),
+        modifier = modifier.height(32.dp),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
         border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.dp, EvimColors.ChipBorder))),
@@ -143,7 +152,14 @@ private fun HomeChip(vm: LauncherViewModel, onClick: () -> Unit) {
 
 /** Google TV'deki gibi hızlı ayar kısayolları; Wi-Fi ve Bluetooth simgeleri durumu da gösterir. */
 @Composable
-private fun ShortcutsChip(vm: LauncherViewModel, onGeniusSettings: () -> Unit, onPhoneRemote: () -> Unit, onRestart: () -> Unit) {
+private fun ShortcutsChip(
+    vm: LauncherViewModel,
+    onGeniusSettings: () -> Unit,
+    onPhoneRemote: () -> Unit,
+    onCleanup: () -> Unit,
+    onRestart: () -> Unit,
+    wifiModifier: Modifier,
+) {
     val status = vm.status
     val wifiIcon = when (status.wifiLevel) {
         null -> Icons.Rounded.WifiOff
@@ -154,12 +170,15 @@ private fun ShortcutsChip(vm: LauncherViewModel, onGeniusSettings: () -> Unit, o
     }
     Chip(startPadding = 4.dp, endPadding = 4.dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            IconButton(wifiIcon, stringResource(R.string.shortcut_wifi)) { vm.openSettings(Settings.ACTION_WIFI_SETTINGS) }
+            IconButton(wifiIcon, stringResource(R.string.shortcut_wifi), modifier = wifiModifier) {
+                vm.openSettings(Settings.ACTION_WIFI_SETTINGS)
+            }
             IconButton(
                 if (status.bluetoothOn) Icons.Rounded.Bluetooth else Icons.Rounded.BluetoothDisabled,
                 stringResource(R.string.shortcut_bluetooth),
             ) { vm.openAccessorySettings() }
             IconButton(Icons.Rounded.Tv, stringResource(R.string.shortcut_display_sound)) { vm.openSettings(Settings.ACTION_SOUND_SETTINGS) }
+            IconButton(Icons.Rounded.CleaningServices, stringResource(R.string.storage_cleanup_title), onClick = onCleanup)
             IconButton(Icons.Rounded.Settings, stringResource(R.string.shortcut_settings)) { vm.openSettings(Settings.ACTION_SETTINGS) }
             IconButton(Icons.Rounded.PhoneAndroid, stringResource(R.string.remote_title), onClick = onPhoneRemote)
             IconButton(Icons.Rounded.Tune, stringResource(R.string.settings_title), onClick = onGeniusSettings)
@@ -169,10 +188,10 @@ private fun ShortcutsChip(vm: LauncherViewModel, onGeniusSettings: () -> Unit, o
 }
 
 @Composable
-private fun IconButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+private fun IconButton(icon: ImageVector, description: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.size(26.dp),
+        modifier = modifier.size(26.dp),
         shape = ClickableSurfaceDefaults.shape(CircleShape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
         colors = ClickableSurfaceDefaults.colors(
@@ -192,43 +211,64 @@ private fun IconButton(icon: ImageVector, description: String, onClick: () -> Un
 @Composable
 private fun RamChip(vm: LauncherViewModel) {
     val used = vm.ram.usedFraction
+    val message = vm.ramMessage?.let { stringResource(it.text, *it.args) }
     Chip(endPadding = 4.dp) {
-        Text(stringResource(R.string.ram_label), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-        Text("  " + stringResource(R.string.percent, (used * 100).toInt()), color = EvimColors.TextDim, fontSize = 11.sp)
-        Spacer(Modifier.width(8.dp))
-        Box(
-            Modifier
-                .width(54.dp)
-                .height(3.dp)
-                .background(Color(0x33FFFFFF), RoundedCornerShape(50)),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(used.coerceIn(0f, 1f))
-                    .background(EvimColors.Warning, RoundedCornerShape(50)),
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Surface(
-            onClick = vm::freeRam,
-            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-            colors = ClickableSurfaceDefaults.colors(
-                containerColor = EvimColors.Warning.copy(alpha = 0.18f),
-                contentColor = EvimColors.Warning,
-                focusedContainerColor = EvimColors.Warning,
-                focusedContentColor = Color(0xFF111111),
-            ),
-        ) {
-            Text(
-                vm.ramMessage?.let { stringResource(it.text, *it.args) } ?: stringResource(R.string.ram_free),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            )
+        // Kutunun genişliği hep normal hâlinkine eşit: mesajlar ("TV'de izni onaylayın") daha uzun olunca üst çubuk
+        // taşıyor, son öğe olan bu kutu daralıyor ve düğmenin yazısı alt satıra kayıp kırpılıyordu
+        Box(contentAlignment = Alignment.CenterEnd) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.alpha(if (message == null) 1f else 0f)) {
+                Text(stringResource(R.string.ram_label), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text("  " + stringResource(R.string.percent, (used * 100).toInt()), color = EvimColors.TextDim, fontSize = 11.sp)
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier
+                        .width(54.dp)
+                        .height(3.dp)
+                        .background(Color(0x33FFFFFF), RoundedCornerShape(50)),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(used.coerceIn(0f, 1f))
+                            .background(EvimColors.Warning, RoundedCornerShape(50)),
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                // Düğmenin normal genişliğini ayırır; düğme bunun üstünde durur
+                RamButtonText(stringResource(R.string.ram_free))
+            }
+            // Mesaj varken düğme bütün kutuyu kaplar; aynı Surface kaldığı için odak kaybolmaz
+            Surface(
+                onClick = vm::freeRam,
+                modifier = if (message == null) Modifier else Modifier.matchParentSize(),
+                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+                colors = ClickableSurfaceDefaults.colors(
+                    containerColor = EvimColors.Warning.copy(alpha = 0.18f),
+                    contentColor = EvimColors.Warning,
+                    focusedContainerColor = EvimColors.Warning,
+                    focusedContentColor = Color(0xFF111111),
+                ),
+            ) {
+                Box(if (message == null) Modifier else Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    RamButtonText(message ?: stringResource(R.string.ram_free))
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun RamButtonText(text: String) {
+    Text(
+        text,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+    )
 }
 
 /** RAM kutusunun altında yeni sürümü duyurur. */
@@ -251,24 +291,6 @@ fun UpdateCard(version: String, onUpdate: () -> Unit, onIgnore: () -> Unit) {
         PillButton(stringResource(R.string.update_now), primary = true, onClick = onUpdate)
         Spacer(Modifier.width(8.dp))
         PillButton(stringResource(R.string.update_ignore), onClick = onIgnore)
-    }
-}
-
-/** Kutucuğun içinde kumandayla seçilebilen küçük düğme; odakta beyazlaşır. */
-@Composable
-private fun ChipButton(text: String, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0x1AFFFFFF),
-            contentColor = Color.White,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color(0xFF111111),
-        ),
-    ) {
-        Text(text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
     }
 }
 

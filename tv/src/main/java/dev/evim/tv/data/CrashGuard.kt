@@ -4,7 +4,7 @@ import android.content.Context
 import java.io.File
 
 /**
- * Güvenlik ağı: Genius Launcher ana ekranken Google TV'nin ana ekranı kapalı olduğu için, launcher çökmeye
+ * Güvenlik ağı: Genius TV Launcher ana ekranken Google TV'nin ana ekranı kapalı olduğu için, launcher çökmeye
  * başlarsa geriye boş bir ekran kalır. 5 dakikada 3. çökmede TV'nin kendi ADB'siyle Google TV ana ekranı
  * geri açılır (fikir ve sıra Free My TV'nin Watchdog'undan). Çökme zamanları files/home-crashes.txt'te.
  */

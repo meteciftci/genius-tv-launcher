@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -29,7 +28,6 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Usb
-import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,7 +66,7 @@ internal fun AdbArt() {
     }
 }
 
-/** Home: kumandadaki Home tuşu Genius Launcher'ı açar. */
+/** Home: kumandadaki Home tuşu Genius TV Launcher'ı açar. */
 @Composable
 internal fun HomeArt() {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -90,7 +88,7 @@ internal fun HomeArt() {
             repeat(3) { Box(Modifier.size(width = 22.dp, height = 8.dp).background(Color(0x22FFFFFF), RoundedCornerShape(4.dp))) }
         }
         Icon(Icons.Rounded.East, null, tint = EvimColors.Accent, modifier = Modifier.padding(horizontal = 18.dp).size(30.dp))
-        // TV'de Genius Launcher
+        // TV'de Genius TV Launcher
         Column(
             Modifier
                 .width(220.dp)
@@ -138,33 +136,6 @@ internal fun CleanupArt() {
                     }
                 }
             }
-        }
-    }
-}
-
-/** Uyanık tut: TV kapalı, kutu ev ağında açık kalır. */
-@Composable
-internal fun AwakeArt() {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier
-                .size(width = 260.dp, height = 150.dp)
-                .background(Color(0xFF0A0A0D), RoundedCornerShape(12.dp))
-                .border(3.dp, Color(0xFF3A3A44), RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Rounded.Bedtime, null, tint = Color(0x55FFFFFF), modifier = Modifier.size(40.dp))
-        }
-        Spacer(Modifier.height(18.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(width = 96.dp, height = 40.dp).background(Color(0xFF26262E), RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Box(Modifier.padding(end = 12.dp).size(9.dp).background(EvimColors.Online, CircleShape))
-            }
-            Spacer(Modifier.width(14.dp))
-            Icon(Icons.Rounded.Wifi, null, tint = EvimColors.Online, modifier = Modifier.size(34.dp))
         }
     }
 }

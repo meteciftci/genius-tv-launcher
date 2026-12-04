@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Audiotrack
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
@@ -77,6 +78,7 @@ private sealed interface FilesOverlay {
     data class Install(val entry: FileEntry) : FilesOverlay
     data class Play(val file: File) : FilesOverlay
     data class Images(val files: List<File>, val start: Int) : FilesOverlay
+    data object Cleanup : FilesOverlay
     data object Receive : FilesOverlay
 }
 
@@ -179,11 +181,17 @@ fun FilesDialog(onInstalled: () -> Unit, onDismiss: () -> Unit) {
                             ),
                             icon = if (r.removable) Icons.Rounded.Usb else Icons.Rounded.SdStorage,
                             trailing = if (r == root) Trailing.Check(true) else Trailing.None,
-                            onClick = { focusName = null; entries = null; root = r; dir = r.dir },
+                            // Zaten o kökteyken dir değişmez; reload olmadan liste yüklenmez ve "Yükleniyor"da kalırdı
+                            onClick = { focusName = null; entries = null; root = r; dir = r.dir; reload++ },
                         )
                     }
                     if (access == true) {
                         Spacer(Modifier.height(14.dp))
+                        ListRow(
+                            title = stringResource(R.string.storage_cleanup_title),
+                            icon = Icons.Rounded.CleaningServices,
+                            onClick = { overlay = FilesOverlay.Cleanup },
+                        )
                         ListRow(
                             title = stringResource(R.string.receive_title),
                             subtitle = stringResource(R.string.receive_button_hint),
@@ -287,6 +295,10 @@ fun FilesDialog(onInstalled: () -> Unit, onDismiss: () -> Unit) {
         )
         is FilesOverlay.Play -> MediaPlayerDialog(o.file, onDismiss = { overlay = null })
         is FilesOverlay.Images -> ImageViewerDialog(o.files, o.start, onDismiss = { overlay = null })
+        FilesOverlay.Cleanup -> CleanupDialog(onDismiss = {
+            overlay = null
+            reload++
+        })
         FilesOverlay.Receive -> {
             val downloads = remember { Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) }
             // Kapanınca gelen dosyalar görünsün diye İndirilenler açılır
@@ -397,7 +409,7 @@ private fun FileActions(
 }
 
 @Composable
-private fun ConfirmPanel(title: String, body: String, confirm: String, danger: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun ConfirmPanel(title: String, body: String, confirm: String, danger: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val cancel = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { cancel.requestFocus() } }
     Dialog(onDismissRequest = onDismiss) {
@@ -452,7 +464,7 @@ private fun InstallPanel(entry: FileEntry, install: suspend () -> Boolean, onIns
 }
 
 @Composable
-private fun FilesMessage(text: String) {
+internal fun FilesMessage(text: String) {
     Text(text, color = EvimColors.TextDim, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
 }
 

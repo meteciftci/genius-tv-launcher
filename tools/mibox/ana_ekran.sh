@@ -1,6 +1,6 @@
 #!/bin/zsh
-# Home tuşunu Genius Launcher'a ya da Google TV'ye bağlar.
-#   zsh tools/mibox/ana_ekran.sh genius   Genius Launcher ana ekran olur
+# Home tuşunu Genius TV Launcher'a ya da Google TV'ye bağlar.
+#   zsh tools/mibox/ana_ekran.sh genius   Genius TV Launcher ana ekran olur
 #   zsh tools/mibox/ana_ekran.sh google   Google TV ana ekranı geri gelir
 #
 # Google TV kendi ana ekranı açıkken başka launcher'ları yok sayar; bu yüzden kapatılır (pm disable-user,
@@ -10,7 +10,7 @@
 source ${0:A:h}/../cihaz.sh
 adb connect $DEV >/dev/null
 
-GENIUS=dev.evim.tv/.MainActivity
+GENIUS=com.meteciftci.geniustvlauncher/dev.evim.tv.MainActivity
 SETUP_PKG=com.google.android.tungsten.setupwraith
 
 sh() { adb -s $DEV shell "$@" | tr -d '\r' }

@@ -47,12 +47,12 @@ import dev.evim.tv.data.SwitchCheck
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class WizardStep { ADB, HOME, CLEANUP, AWAKE, DONE }
+private enum class WizardStep { ADB, HOME, CLEANUP, DONE }
 
 /**
  * İlk kurulum, tam ekran sayfalar halinde: solda adımı anlatan görsel, sağda açıklama ve düğmeler.
- * Adımlar: TV'nin kendi ADB'sine izin, Home tuşu, sistem uygulaması temizliği ve isteğe bağlı "uyanık kal".
- * Her adım atlanabilir; yeniden çalıştırınca yapılmış adımlar işaretli görünür.
+ * Adımlar: TV'nin kendi ADB'sine izin, Home tuşu, sistem uygulaması temizliği ve bitiş.
+ * Bitişe kadar her adım atlanabilir; yeniden çalıştırınca yapılmış adımlar işaretli görünür.
  * Geri tuşu ya da "Bitti" sihirbazı kapatır; ilk açılışta bir daha kendiliğinden gelmez.
  */
 @Composable
@@ -67,8 +67,10 @@ fun SetupWizardDialog(vm: LauncherViewModel, onDismiss: () -> Unit) {
         onDismiss()
     }
 
-    // ADB olmadan sonraki adımların hiçbiri yapılamaz; doğrudan sona geçilir
-    fun next() {
+    // ADB olmadan sonraki adımların hiçbiri yapılamaz; doğrudan sona geçilir. Geçiş, isteyen adım hâlâ
+    // ekrandaysa yapılır: kullanıcı atladıktan sonra biten bir işlem (Home tuşu gibi) bir adım daha atlatmasın
+    fun next(from: WizardStep) {
+        if (step != from || step == WizardStep.DONE) return
         step = if (step == WizardStep.ADB && !adbReady) WizardStep.DONE else WizardStep.entries[step.ordinal + 1]
     }
 
@@ -82,17 +84,15 @@ fun SetupWizardDialog(vm: LauncherViewModel, onDismiss: () -> Unit) {
                             WizardStep.ADB -> AdbArt()
                             WizardStep.HOME -> HomeArt()
                             WizardStep.CLEANUP -> CleanupArt()
-                            WizardStep.AWAKE -> AwakeArt()
                             WizardStep.DONE -> DoneArt()
                         }
                     }
                     Spacer(Modifier.width(48.dp))
                     Column(Modifier.weight(1f)) {
                         when (step) {
-                            WizardStep.ADB -> AdbStep(vm, focus, onReady = { adbReady = it }, onNext = ::next)
-                            WizardStep.HOME -> HomeStep(vm, focus, onNext = ::next)
-                            WizardStep.CLEANUP -> CleanupStep(vm, focus, onNext = ::next)
-                            WizardStep.AWAKE -> AwakeStep(vm, focus, onNext = ::next)
+                            WizardStep.ADB -> AdbStep(vm, focus, onReady = { adbReady = it }, onNext = { next(WizardStep.ADB) })
+                            WizardStep.HOME -> HomeStep(vm, focus, onNext = { next(WizardStep.HOME) })
+                            WizardStep.CLEANUP -> CleanupStep(vm, focus, onNext = { next(WizardStep.CLEANUP) })
                             WizardStep.DONE -> {
                                 StepText(stringResource(R.string.wizard_done_title), stringResource(if (adbReady) R.string.wizard_done_body else R.string.wizard_done_no_adb))
                                 Actions { PillButton(stringResource(R.string.done), Modifier.focusRequester(focus), primary = true, onClick = ::close) }
@@ -105,7 +105,7 @@ fun SetupWizardDialog(vm: LauncherViewModel, onDismiss: () -> Unit) {
     }
 }
 
-/** Üstte adım çubukları ve "Kurulum · adım 2 / 5". */
+/** Üstte adım çubukları ve adımın toplam içindeki sırası. */
 @Composable
 private fun Progress(step: WizardStep) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -181,7 +181,7 @@ private fun AdbStep(vm: LauncherViewModel, focus: FocusRequester, onReady: (Bool
     StepText(stringResource(R.string.wizard_adb_title), stringResource(R.string.wizard_adb_why))
     when (state) {
         null -> {
-            Status(stringResource(R.string.working), EvimColors.Accent)
+            Status(stringResource(R.string.wizard_adb_permission), EvimColors.Accent)
             Actions { PillButton(stringResource(R.string.wizard_skip), Modifier.focusRequester(focus), onClick = onNext) }
         }
         AdbState.READY -> {
@@ -256,7 +256,7 @@ private fun CleanupStep(vm: LauncherViewModel, focus: FocusRequester, onNext: ()
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
-        removedBefore = vm.setupChanges().second
+        removedBefore = vm.removedSetupAppCount()
         val list = runCatching { vm.cleanupCandidates() }.getOrDefault(emptyList())
         checked = list.filter { it.recommended && !it.ownsCurrentWifi }.map { it.packageName }.toSet()
         apps = list
@@ -313,31 +313,6 @@ private fun CleanupStep(vm: LauncherViewModel, focus: FocusRequester, onNext: ()
                     }
                 }
                 PillButton(stringResource(R.string.wizard_skip), onClick = onNext)
-            }
-        }
-    }
-}
-
-@Composable
-private fun AwakeStep(vm: LauncherViewModel, focus: FocusRequester, onNext: () -> Unit) {
-    var done by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<Int?>(null) }
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { done = vm.setupChanges().third }
-
-    StepText(stringResource(R.string.wizard_awake_title), stringResource(R.string.wizard_awake_body), eyebrow = stringResource(R.string.wizard_optional))
-    if (done) {
-        Status(stringResource(R.string.wizard_awake_done), EvimColors.Online)
-        Actions { PillButton(stringResource(R.string.tuya_continue), Modifier.focusRequester(focus), primary = true, onClick = onNext) }
-        return
-    }
-    error?.let { Status(stringResource(it), EvimColors.Danger) }
-    Actions {
-        PillButton(stringResource(R.string.wizard_skip), Modifier.focusRequester(focus), onClick = onNext)
-        PillButton(stringResource(R.string.wizard_awake_do), primary = true) {
-            scope.launch {
-                error = vm.keepAwake()
-                if (error == null) onNext()
             }
         }
     }

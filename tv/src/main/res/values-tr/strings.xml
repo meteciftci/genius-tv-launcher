@@ -91,7 +91,7 @@
     <string name="percent">%%%d</string>
     <string name="ram_free">⚡ Boşalt</string>
     <string name="ram_freeing">Boşaltılıyor…</string>
-    <string name="ram_approve_on_tv">TV\'de izni onaylayın</string>
+    <string name="ram_approve_on_tv">TV: Her zaman izin ver</string>
     <string name="ram_freed">+%d MB</string>
     <string name="ram_already_free">Zaten boş</string>
     <string name="ram_denied">İzin reddedildi</string>
@@ -188,7 +188,7 @@
     <string name="settings_wizard">Kurulum sihirbazı</string>
     <string name="settings_undo_setup">Sihirbazın değişikliklerini geri al</string>
     <string name="undo_setup_title">Sihirbazın değişiklikleri geri alınsın mı?</string>
-    <string name="undo_setup_body">Kaldırdığı uygulamalar geri gelir, uyku ayarları eski değerlerine döner ve Home tuşunu sihirbaz değiştirdiyse Google TV\'ye geri verilir. Başka hiçbir şeye dokunulmaz.</string>
+    <string name="undo_setup_body">Kaldırdığı uygulamalar geri gelir. Önceki bir sürüm uyku ayarlarını kaydettiyse bu değerler geri yüklenir. Home tuşunu sihirbaz değiştirdiyse Google TV\'ye geri verilir.</string>
     <string name="undo_setup_confirm">Geri al</string>
     <string name="uninstall_restore_body">Kurulum sihirbazı bu TV\'de uygulama kaldırdı ya da ayar değiştirdi. Onları da geri getirebilirsiniz.</string>
     <string name="uninstall_restore_confirm">Geri getir ve kaldır</string>
@@ -202,14 +202,13 @@
     <string name="wizard_skip">Atla</string>
     <string name="wizard_check_again">Tekrar kontrol et</string>
     <string name="wizard_open_settings">Ayarları aç</string>
-    <string name="wizard_optional">isteğe bağlı</string>
     <string name="wizard_adb_title">Launcher\'ın TV\'yi yönetmesine izin verin</string>
     <string name="wizard_adb_why">Home tuşunu almak, uygulama kaldırmak ve belleği boşaltmak için TV\'nin kendi hata ayıklama bağlantısı gerekiyor. Bağlantı TV\'nin içinde kalır.</string>
     <string name="wizard_adb_ready">TV\'ye bağlanıldı.</string>
     <string name="wizard_adb_off">USB hata ayıklama kapalı. Ayarlar → Sistem (ya da Cihaz Tercihleri) → Hakkında\'da Android TV OS derlemesi\'ne 7 kez basın. Sonra Geliştirici seçenekleri\'nde USB hata ayıklama\'yı açıp geri gelin.</string>
-    <string name="wizard_adb_permission">TV "USB hata ayıklamaya izin verilsin mi?" diye soruyor olmalı. "Her zaman izin ver"i işaretleyip İzin ver\'e basın, sonra tekrar kontrol edin.</string>
+    <string name="wizard_adb_permission">TV, USB hata ayıklama izni istediğinde önce \"Her zaman izin ver\" kutusunu işaretleyin, ardından İzin ver\'e basın.</string>
     <string name="wizard_home_title">Home tuşu</string>
-    <string name="wizard_home_done">Genius Launcher zaten ana ekran.</string>
+    <string name="wizard_home_done">Genius TV Launcher zaten ana ekran.</string>
     <string name="wizard_home_do">Ana ekran yap</string>
     <string name="wizard_cleanup_title">Gereksiz uygulamaları kaldırın</string>
     <string name="wizard_cleanup_xiaomi">Xiaomi listesi</string>
@@ -224,14 +223,8 @@
     <string name="cleanup_label_feedback">Google geri bildirim gönderici</string>
     <string name="cleanup_label_bugreport">Hata raporu gönderici</string>
     <string name="cleanup_label_recommendations">Ana ekran önerileri</string>
-    <string name="cleanup_label_miracast">Miracast yansıtma yardımcısı</string>
     <string name="cleanup_label_calendar">Google Takvim eşitleme</string>
-    <string name="cleanup_label_tts">Google metin okuma</string>
     <string name="wizard_cleanup_do">%d uygulamayı kaldır</string>
-    <string name="wizard_awake_title">Kutuyu uyanık tut</string>
-    <string name="wizard_awake_body">TV kapanınca kutu çalışmaya ve ev ağında kalmaya devam eder; akıllı ev cihazları hemen cevap verir. Biraz daha fazla elektrik harcar.</string>
-    <string name="wizard_awake_done">Kutu uyanık kalıyor.</string>
-    <string name="wizard_awake_do">Uyanık tut</string>
     <string name="wizard_done_title">Hazır</string>
     <string name="wizard_done_body">Sihirbazı yeniden çalıştırabilir ya da yaptıklarını Genius ayarlarından geri alabilirsiniz. Akıllı ev cihazlarını üstteki Evim kutusundan ekleyin.</string>
     <string name="wizard_done_no_adb">Hata ayıklama bağlantısı olmadan diğer adımlar atlandı. Sihirbazı Genius ayarlarından yeniden çalıştırabilirsiniz.</string>
@@ -240,17 +233,17 @@
     <string name="power_body">Kutu yeniden başlatılsın mı? Açık uygulamalar kapanır, kutu bir dakika içinde yeniden açılır.</string>
     <string name="power_restart">Yeniden başlat</string>
     <string name="settings_uninstall">Kaldır ve eski hâline dön</string>
-    <string name="home_to_genius_title">Genius Launcher ana ekran olsun mu?</string>
+    <string name="home_to_genius_title">Genius TV Launcher ana ekran olsun mu?</string>
     <string name="home_to_genius_body">Google TV ana ekranı ve kurulum sihirbazı kapatılır, kaldırılmaz. Ekran koruyucu yerinde kalır.</string>
     <string name="home_erases_networks">Google TV kurulumunun kaydettiği bazı Wi-Fi ağları silinecek. Bağlı olduğunuz ağ kalır.</string>
     <string name="home_blocked">Bağlı olduğunuz Wi-Fi ağını Google TV kurulumu kaydetmiş; kapatılırsa ağ silinir. Ayarlar\'da ağı unutup yeniden bağlanın, sonra tekrar deneyin.</string>
     <string name="home_to_google_title">Home tuşu Google TV\'ye dönsün mü?</string>
     <string name="home_to_google_body">Google TV ana ekranı ve kurulum sihirbazı yeniden açılır.</string>
     <string name="switch_confirm">Değiştir</string>
-    <string name="uninstall_title">Genius Launcher kaldırılsın mı?</string>
+    <string name="uninstall_title">Genius TV Launcher kaldırılsın mı?</string>
     <string name="uninstall_body">Home tuşu Google TV\'ye döner, ardından uygulama ve verileri (cihaz anahtarları, adlar, sıralama) silinir. TV, uygulamanın USB hata ayıklama iznini saklar; Geliştirici seçeneklerinden kaldırabilirsiniz.</string>
     <string name="uninstall_confirm">Kaldır</string>
-    <string name="adb_needs_permission">TV\'deki USB hata ayıklama iznini onaylayıp tekrar deneyin.</string>
+    <string name="adb_needs_permission">TV\'nin USB hata ayıklama penceresinde önce \"Her zaman izin ver\" kutusunu işaretleyin, ardından İzin ver\'e basıp tekrar deneyin.</string>
     <string name="adb_off">USB hata ayıklama kapalı. Geliştirici seçeneklerinden açın.</string>
     <string name="action_failed">Tamamlanamadı. Tekrar deneyin.</string>
     <string name="working">Yapılıyor…</string>
@@ -263,8 +256,8 @@
     <string name="files_hint">OK açar · OK\'e basılı tut: diğer işlemler · Geri: üst klasör</string>
     <string name="files_loading">Yükleniyor…</string>
     <string name="files_empty">Bu klasör boş.</string>
-    <string name="files_access_adb_off">Dosyalar, depolamaya erişmek için USB hata ayıklamaya ihtiyaç duyar. Kurulum sihirbazından (Genius ayarları) açın.</string>
-    <string name="files_access_denied">TV, Genius Launcher\'a USB hata ayıklama izni vermedi. Kurulum sihirbazından (Genius ayarları) izin verin.</string>
+    <string name="files_access_adb_off">Dosyalar, depolamaya erişmek için USB hata ayıklamaya ihtiyaç duyar. Genius ayarlarındaki kurulum sihirbazından USB hata ayıklamayı açın. TV izin istediğinde önce \"Her zaman izin ver\" kutusunu işaretleyin, ardından İzin ver\'e basın.</string>
+    <string name="files_access_denied">TV, USB hata ayıklama izni vermedi. Genius ayarlarından kurulum sihirbazını açın. TV\'deki izin penceresinde önce \"Her zaman izin ver\" kutusunu işaretleyin, ardından İzin ver\'e basın.</string>
     <string name="files_cannot_open">Bu dosya bu TV\'de açılamıyor.</string>
     <string name="files_open_with">Başka uygulamayla aç</string>
     <string name="files_delete">Sil</string>
@@ -284,11 +277,29 @@
     <string name="files_internal">Dahili hafıza</string>
     <string name="files_rename_title">Yeniden adlandır</string>
 
+    <!-- Depolama temizliği -->
+    <string name="storage_cleanup_title">Temizlik</string>
+    <string name="storage_cleanup_all_storage">Tüm depolama alanları</string>
+    <string name="storage_cleanup_close">Kapat</string>
+    <string name="storage_cleanup_scanning">Taranıyor… · %1$d öğe</string>
+    <string name="storage_cleanup_no_storage">Bağlı depolama alanı bulunamadı.</string>
+    <string name="storage_cleanup_empty">Temizlenecek öğe bulunamadı.</string>
+    <string name="storage_cleanup_large">Büyük dosyalar</string>
+    <string name="storage_cleanup_junk">Gereksiz dosyalar</string>
+    <string name="storage_cleanup_empty_folders">Boş klasörler</string>
+    <string name="storage_cleanup_category_size">%1$s · %2$s</string>
+    <string name="storage_cleanup_delete_selected">Seçilenleri sil (%1$s)</string>
+    <string name="storage_cleanup_confirm_title">Seçilen öğeler silinsin mi?</string>
+    <string name="storage_cleanup_confirm_body">Seçilen %1$d öğe kalıcı olarak silinecek.</string>
+    <string name="storage_cleanup_deleting">Siliniyor…</string>
+    <string name="storage_cleanup_freed">Açılan alan: %1$s</string>
+    <string name="storage_cleanup_delete_failed">Silinemeyen öğe: %1$d</string>
+
     <!-- Güncelleme -->
     <string name="update_available">Güncelleme var</string>
     <string name="update_check">Güncellemeleri denetle</string>
     <string name="update_checking">Yeni sürüm aranıyor…</string>
-    <string name="update_none">Genius Launcher güncel.</string>
+    <string name="update_none">Genius TV Launcher güncel.</string>
     <string name="update_title">Sürüm %s</string>
     <string name="update_current">Şu an kurulu: %s</string>
     <string name="update_later">Sonra</string>
@@ -349,7 +360,7 @@
     <string name="keys_prime">Prime Video tuşu</string>
     <string name="keys_tvplus">Xiaomi TV+ tuşu</string>
     <string name="keys_apps">Apps tuşu</string>
-    <string name="keys_service_label">Genius Launcher kumanda tuşları</string>
+    <string name="keys_service_label">Genius TV Launcher kumanda tuşları</string>
     <string name="keys_service_description">Kumandanın atanmış tuşlarını yakalar ve seçilen uygulamayı açar. Ekran içeriği okunmaz.</string>
     <string name="remote_title">Telefondan kumanda</string>
     <string name="remote_subtitle">TV\'yi telefonun tarayıcısından yönetin, uygulama gerekmez</string>
@@ -360,4 +371,7 @@
     <string name="remote_turn_on">Aç</string>
     <string name="remote_turn_off">Kapat</string>
     <string name="remote_reset">Eşleşmeyi sıfırla</string>
+    <string name="legacy_title">Eski Genius Launcher kaldırılsın mı?</string>
+    <string name="legacy_body">Uygulamanın eski sürümü (Genius Launcher) hâlâ bu TV\'de. Home tuşu ondaysa Genius TV Launcher\'a geçer, ardından eskisi kaldırılır. Eski sürümün ayarları ve akıllı ev cihazları taşınamıyor; yeniden eklemeniz gerekir. Eski sihirbazın TV\'de yaptıklarını (kaldırılan uygulamalar, uyku ayarları) geri almak isterseniz önce eski uygulamada Genius ayarları → Sihirbazın değişikliklerini geri al\'ı kullanın.</string>
+    <string name="legacy_confirm">Kaldır</string>
 </resources>

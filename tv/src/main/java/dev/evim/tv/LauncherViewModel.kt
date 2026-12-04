@@ -20,6 +20,7 @@ import dev.evim.tv.data.Updater
 import dev.evim.tv.data.City
 import dev.evim.tv.data.DemoMode
 import dev.evim.tv.data.HomeSwitch
+import dev.evim.tv.data.LegacyApp
 import dev.evim.tv.data.AdbState
 import dev.evim.tv.data.CleanupApp
 import dev.evim.tv.data.Setup
@@ -71,6 +72,25 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     // Lite sürümde akıllı ev nesneleri hiç oluşturulmaz
     private val home by lazy { SmartHome(app) }
     private val homeSwitch = HomeSwitch(app)
+    private val legacy = LegacyApp(app)
+
+    /** Eski adıyla (dev.evim.tv) kurulu sürüm hâlâ TV'de; ana ekran devralmayı önerir. "Sonra" denince bu açılışta bir daha sorulmaz. */
+    var legacyInstalled by mutableStateOf(false)
+        private set
+    private var legacyDismissed by mutableStateOf(false)
+    val showLegacyTakeover: Boolean get() = legacyInstalled && !legacyDismissed
+
+    fun dismissLegacy() {
+        legacyDismissed = true
+    }
+
+    /** Home eskisindeyse alır ve eskisini kaldırır; hata olursa metni döner. */
+    suspend fun takeOverLegacy(): Int? {
+        val error = runCatching { withContext(Dispatchers.IO) { legacy.takeOver() } }.exceptionOrNull()
+        legacyInstalled = legacy.installed
+        geniusIsHome = homeSwitch.isGeniusHome
+        return error?.let(::errorText)
+    }
     private val setup = Setup(app)
     private val remoteKeys = RemoteKeys(app)
     private val adb = LocalAdb(app)
@@ -427,6 +447,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
         refreshRam()
         geniusIsHome = homeSwitch.isGeniusHome
+        legacyInstalled = legacy.installed
         // Uygulama zorla durdurulunca Android servisi listeden çıkarır; atanmış tuş varsa geri açılır.
         // Tuş öğrenilirken launcher kapandıysa da gereksiz açık kalan servis kapanır.
         syncKeyService()
@@ -562,12 +583,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun removeApps(packages: List<String>): Int =
         withContext(Dispatchers.IO) { setup.removeApps(packages) }.also { refresh() }
 
-    suspend fun keepAwake(): Int? = runCatching { withContext(Dispatchers.IO) { setup.keepAwake() } }.exceptionOrNull()?.let(::errorText)
+    suspend fun removedSetupAppCount(): Int = withContext(Dispatchers.IO) { setup.removedApps.size }
 
-    /** Sihirbazın yaptıkları: Home, kaldırılan uygulama sayısı, uyanık kal. Ayarlar her açılışta yeniden okur. */
-    suspend fun setupChanges(): Triple<Boolean, Int, Boolean> = withContext(Dispatchers.IO) {
-        Triple(setup.changedHome, setup.removedApps.size, setup.keptAwake)
-    }
+    suspend fun hasSetupChanges(): Boolean = withContext(Dispatchers.IO) { setup.hasChanges }
 
     suspend fun undoSetup(): Int? {
         val error = runCatching { withContext(Dispatchers.IO) { setup.undo(includeHome = true) } }.exceptionOrNull()

@@ -76,7 +76,7 @@ class LocalAdb(context: Context) {
         if (!privateKey.exists() || !publicKey.exists()) {
             AdbKeyPair.generate(privateKey, publicKey)
             // TV'deki izin penceresinde "unknown@unknown" yerine uygulamanın adı görünsün
-            publicKey.writeText(publicKey.readText().substringBefore(' ') + " genius-launcher@tv")
+            publicKey.writeText(publicKey.readText().substringBefore(' ') + " genius-tv-launcher@tv")
         }
         return AdbKeyPair.read(privateKey, publicKey)
     }

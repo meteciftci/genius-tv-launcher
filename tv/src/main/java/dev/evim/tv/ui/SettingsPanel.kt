@@ -88,8 +88,7 @@ fun SettingsDialog(
     var setupChanged by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(step) {
-        val (home, removed, awake) = vm.setupChanges()
-        setupChanged = home || removed > 0 || awake
+        setupChanged = vm.hasSetupChanges()
     }
 
     fun go(next: Step) {

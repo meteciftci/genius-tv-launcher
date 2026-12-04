@@ -22,9 +22,9 @@ data class CleanupApp(
 enum class AdbState { READY, NEEDS_PERMISSION, OFF }
 
 /**
- * İlk kurulum sihirbazının yaptıkları: Home tuşu, sistem uygulaması temizliği ve "uyanık kal" ayarları.
- * Neyi değiştirdiği (ayarların eski değerleriyle) files/setup.json'a yazılır; geri alma yalnızca bunları
- * eski hâline getirir. Uygulamalar `pm uninstall -k --user 0` ile kaldırılır, `install-existing` ile geri gelir.
+ * İlk kurulum sihirbazı Home tuşu değişikliğini ve kaldırdığı sistem uygulamalarını files/setup.json'a yazar.
+ * Geri alma, önceki sürümlerin bu dosyaya kaydettiği uyku ayarlarını da eski değerlerine döndürür.
+ * Uygulamalar `pm uninstall -k --user 0` ile kaldırılır, `install-existing` ile geri gelir.
  * ADB çağrıları arka plan iş parçacığından yapılmalı.
  */
 class Setup(private val context: Context) {
@@ -68,29 +68,17 @@ class Setup(private val context: Context) {
 
     val removedApps: List<String> get() = read().optJSONArray(KEY_REMOVED).strings()
 
-    /** TV kapanınca kutu uyumasın ve ev ağı kesilmesin: akıllı ev cihazları her an yönetilebilsin. */
-    fun keepAwake() {
-        val log = read()
-        val saved = log.optJSONObject(KEY_SETTINGS) ?: JSONObject()
-        for ((namespace, key, target) in AWAKE) {
-            val id = "$namespace/$key"
-            // Eski değer yalnızca ilk kez yazılır; sihirbaz yeniden çalışınca kendi değerini "eski" saymasın
-            if (!saved.has(id)) saved.put(id, adb.shell("settings get $namespace $key").trim())
-            adb.shell("settings put $namespace $key $target")
-        }
-        write(log.put(KEY_SETTINGS, saved))
-    }
-
-    val keptAwake: Boolean get() = read().has(KEY_SETTINGS)
+    /** Kaldırılan uyku ayarları adımını geri almak için eski kaydı denetler. */
+    private val hasLegacySettings: Boolean get() = read().has(KEY_SETTINGS)
 
     fun recordHome() = write(read().put(KEY_HOME, true))
 
     val changedHome: Boolean get() = read().optBoolean(KEY_HOME)
 
-    val hasChanges: Boolean get() = removedApps.isNotEmpty() || keptAwake || changedHome
+    val hasChanges: Boolean get() = removedApps.isNotEmpty() || hasLegacySettings || changedHome
 
     /**
-     * Sihirbazın yaptıklarını geri alır: uygulamaları geri getirir, ayarları eski değerlerine döndürür.
+     * Kaldırılan uygulamaları geri getirir ve önceki sürümlerden kalan uyku ayarlarını geri yükler.
      * [includeHome] ise Home tuşu da Google TV'ye verilir (kaldırma bunu zaten kendisi yapar).
      */
     fun undo(includeHome: Boolean) {
@@ -149,8 +137,6 @@ class Setup(private val context: Context) {
             // Mi Box S 1. nesil (Android 9)
             "android.autoinstalls.config.xioami.mibox3" to true,
             "com.xiaomi.mitv.mediaexplorer" to false,
-            // MiTV-AYFR0 (Android 11)
-            "com.xiaomi.wfdsinkhelperservice" to false,
         )
         val COMMON = mapOf(
             "tv.alphonso.alphonso_eula" to true,
@@ -170,9 +156,10 @@ class Setup(private val context: Context) {
             "com.google.android.youtube.tvmusic" to false,
             "com.google.android.play.games" to false,
             "com.amazon.amazonvideo.livingroom" to false,
-            // MiTV-AYFR0'da görüldü. com.google.android.tv.remote.service bilerek yok: kumandanın sesli komutu ona bağlı olabilir
+            // MiTV-AYFR0'da görüldü. Bilerek yok: com.google.android.tv.remote.service (kumandanın sesli komutu ona bağlı
+            // olabilir), com.google.android.tts (metin okuma; erişilebilirlik ve bazı uygulamalar kullanır) ve
+            // com.xiaomi.wfdsinkhelperservice (Miracast ile ekran yansıtma)
             "com.google.android.syncadapters.calendar" to false,
-            "com.google.android.tts" to false,
         )
 
         val LABELS = mapOf(
@@ -182,18 +169,7 @@ class Setup(private val context: Context) {
             "com.google.android.feedback" to R.string.cleanup_label_feedback,
             "com.google.android.tv.bugreportsender" to R.string.cleanup_label_bugreport,
             "com.google.android.tvrecommendations" to R.string.cleanup_label_recommendations,
-            "com.xiaomi.wfdsinkhelperservice" to R.string.cleanup_label_miracast,
             "com.google.android.syncadapters.calendar" to R.string.cleanup_label_calendar,
-            "com.google.android.tts" to R.string.cleanup_label_tts,
-        )
-
-        val AWAKE = listOf(
-            Triple("global", "hdmi_control_auto_device_off_enabled", "0"),
-            Triple("global", "low_power_standby_enabled", "0"),
-            Triple("global", "stay_on_while_plugged_in", "3"),
-            Triple("global", "wifi_sleep_policy", "2"),
-            Triple("secure", "sleep_timeout", "-1"),
-            Triple("secure", "attentive_timeout", "-1"),
         )
     }
 }

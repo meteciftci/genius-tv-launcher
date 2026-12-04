@@ -1,10 +1,12 @@
-# Genius Launcher
+# Genius TV Launcher
 
 [Türkçe](README.md) | **English**
 
 A clean, ad-free home screen for Android TV and Google TV. It also controls the smart devices in your home over your home network, without going through the cloud.
 
 ![Home screen](docs/screenshots/en/home.png)
+
+The screenshots show an earlier version of the interface.
 
 > Tried on:
 > - Xiaomi Mi Box S 2nd gen (Google TV, Android 14)
@@ -16,17 +18,20 @@ A clean, ad-free home screen for Android TV and Google TV. It also controls the 
 
 ## Features
 
-- **Showcase**: The focused app's name is written in large letters; the background takes a color picked from the app's icon.
-- **Apps**: Hold OK on the remote to move, hide or recolor a card. New apps get a card on their own; hidden ones come back from Genius settings.
-- **Files**: Browse, rename and delete files on internal storage and USB sticks. Videos, music and pictures open inside the launcher (even when the TV has no player app). APKs are installed after you confirm. **Receive files** shows a QR code: scan it with your phone's camera and pick files on the page that opens; they arrive in Downloads over your home network, no app needed. Files is a card like the apps, so you can hide it.
-- **App lock**: Apps locked from the card menu (**Lock**) open only with a 4-digit PIN. The PIN is set in Genius settings and protects them too. It's typed on an on-screen keypad with the remote's arrow keys. The PIN itself isn't stored, only a salted hash on the TV.
-- **Phone remote**: The phone icon in the top bar shows a QR code; scanning it opens a page with arrow keys, OK, Back, Home, volume and play/pause buttons and a text box (no app to install). Text is pasted, Turkish letters included; for apps with their own keyboard such as YouTube, the **Keys** button sends the letters one by one. Off by default; the address stays the same until you press **Reset pairing**.
-- **Weather**: Current weather next to the clock; press it for an hourly and 7-day forecast. Data comes from [Open-Meteo](https://open-meteo.com) and the city can be changed.
-- **Smart home**: Tuya (plugs, relays), Dyson air purifiers and Eufy cameras appear as cards at the top right. Cards can be reordered and renamed; you choose how many are shown (3–6) and the rest go to an "Other" panel.
-- **Camera**: Press an Eufy camera's card for a full-screen live view with sound (RTSP). Pan & Tilt cameras turn with the remote's arrow keys.
-- **Setup wizard**: Full-screen illustrated steps for the TV's ADB permission, the Home button, removing bloatware and "stay awake". Everything can be undone.
-- **Memory**: RAM use in the top bar; **Free up** closes apps running in the background.
-- **Updates**: Since the app isn't on the Play Store, it checks GitHub for new versions three times a day and shows a card on the home screen when there is one (**Update** or **Ignore**). Pressing **Update** downloads the APK, checks it against GitHub's SHA-256 digest and installs it over the TV's ADB; settings and devices stay.
+- The **showcase** greets you according to the time of day and shows the focused app's name in large type. The background takes its color from the app's icon by default.
+- **Apps** get a card automatically. Hold OK on a card to move, hide, lock or recolor it, restore its automatic color, or open **App info** for an installed app. Bring back hidden cards from **Genius settings → Hidden apps**.
+- **Files** shows free space and lets you browse, rename and delete files and folders on shared internal storage and mounted USB drives. Play videos and music or view pictures inside the launcher. **Open with another app** is available when a compatible app is installed. APKs are installed after you confirm. **Receive files** shows a QR code and an address. Open either on a phone or computer on the same network and pick files to send to Downloads, with no app to install. Keep the panel open during the transfer. The Files card can be hidden or locked like an app card.
+  - Open **Cleanup** from Files or the broom button in the top bar. Scan **All storage** or pick one drive to find large files (100 MB or more), junk files and empty folders. Review the preselected items and manually select any large files, backup files or installers you want to delete. Choose **Delete selected** and confirm. The panel shows the space freed and reports any items it couldn't delete. Locking Files also protects the broom shortcut.
+- **App lock** uses a 4-digit PIN entered with the remote's arrow keys. Set, change or turn it off in **Genius settings → App lock**, or set it the first time you choose **Lock** on a card. The PIN also protects Genius settings and the phone remote panel. Only a salted hash is stored on the TV. Five wrong attempts pause further tries for 30 seconds.
+- With **Remote buttons**, a supported shortcut key can open an app or the home screen even while another app is open. Choose **Genius settings → Remote buttons → Assign a button**, then press a shortcut such as Netflix, YouTube or Apps and pick its target. Select an existing assignment to change it or use **Restore the button**. Navigation, OK, Back, Home, volume and power buttons are reserved.
+- **Phone remote** is off by default. Use the phone icon in the top bar and choose **Turn on**, then scan the QR code on the same network. The browser page has arrows, OK, Back, Home, play/pause, volume, mute, delete and Enter. **Type** pastes text, including Turkish letters. For apps with their own keyboard, such as YouTube, **Keys** sends letters, digits and spaces as keystrokes, with Turkish letters converted to their plain equivalents. **Reset pairing** invalidates the old link. Scan again if the TV's address changes.
+- The **weather** card below the clock shows current conditions and the next four hours when data is available. Press OK for the hourly and 7-day forecast, precipitation chances, feels-like temperature, humidity, wind, sunrise and sunset. Search for a city with **Change city** in the panel or **Genius settings → Weather city**. Weather data comes from [Open-Meteo](https://open-meteo.com).
+- The **smart home** widget shows Tuya plugs and relays, Dyson air purifiers and Eufy cameras at the top right. Hold OK to reorder or rename a card or restore its original name. Choose a limit of 3–6 cards under **Genius settings → Home widget**. When there are more devices, **Other** takes one slot and opens **All devices**.
+- Press an Eufy **camera** card for a full-screen live RTSP view. Sound starts muted and OK toggles it. Use the arrow keys to turn a supported Pan & Tilt camera.
+- The **setup wizard** has four illustrated screens for the TV's ADB permission, the Home button, removing unwanted apps and finishing setup. The wizard records Home button changes and app removals so you can undo them.
+- The **top bar** shows the time and date in the TV's format, plus Wi-Fi and Bluetooth status. It has shortcuts for **Wi-Fi** and **Bluetooth accessories**. **Display & sound** opens the TV's sound settings. The gear opens TV settings, the sliders open **Genius settings**, and **Restart** reboots the box after confirmation. The system shortcuts fall back to TV settings if their page can't open.
+- The **RAM** meter in the top bar shows memory use. Press **⚡ Free up** to close background processes and see how much RAM was freed. If the TV asks for USB debugging permission, first tick **Always allow from this computer**.
+- **Updates** come from GitHub Releases. While the launcher is running, it checks shortly after startup and every eight hours. **Update** on the home-screen card opens the release notes, and **Ignore** hides the card for that version. In Genius settings, use **About → Check for updates** or open **Update available** when it replaces **About**. Confirm with **Update** to verify the downloaded APK against GitHub's SHA-256 digest and install it through the TV's ADB. Updates to the same package with the same signing key keep your settings and devices.
 - **Screensaver**: As on Google TV, pressing Back twice on the home screen starts it.
 - English and Turkish; follows the system language.
 
@@ -38,101 +43,108 @@ A clean, ad-free home screen for Android TV and Google TV. It also controls the 
 
 ## Smart home
 
-Devices are added from the **Home** chip in the top bar: **Home → Add device**.
+In the full edition, open **Home → Add device** from the top bar. If there are no devices yet, **Home** goes straight to the device picker. Select a device in the **Smart home** panel to rename, reconnect or remove it from the TV.
 
 ![Add device](docs/screenshots/en/add-device.png)
 
-- **Tuya · Smart Life**: Type the user code from the app and scan the QR code on the TV with the Smart Life app, then pick the devices you want from your account. The TV finds them on your home network and looks again if their addresses change. If a device is set up again, **Reconnect** in the panel renews its key.
-- **Dyson**: With a MyDyson account (a code sent by email plus your password), or without an account from the Wi-Fi sticker on the device. The TV finds the purifier on your home network with mDNS.
+- For **Tuya · Smart Life**, enter the user code and scan the TV's QR code with the Smart Life app, then pick the devices to add. The TV finds them on your home network and looks again if their addresses change. Press OK on a relay card to switch it on or off. If a device is set up again, use **Reconnect** and select it again to renew its key.
+- Add a **Dyson** purifier with a MyDyson account (email, the code Dyson sends and your password), or with the Wi-Fi name and password on the device's sticker. The TV finds it on your home network with mDNS. Depending on the model, the card shows temperature, humidity and air quality, and the controls include power, auto mode, fan speed, heating and target temperature.
 - **Eufy camera**: First, in the Eufy app, open **Camera settings → General → Storage → NAS (RTSP)**, turn it on and set a username and password. Then type them on the TV; it finds the camera on your home network and asks for its IP address only if it can't. Turning the camera needs no account.
 
 ## Security
 
-- Devices are controlled **over your home network**. Accounts are used only once, when you add devices.
-- Tuya, Dyson and Eufy **account passwords and cloud tokens are never stored**; they're only used while signing in.
-- Device keys (Tuya `local_key`, Dyson MQTT password, Eufy RTSP password) stay on the TV only, in the app's private storage.
-- **The ADB connection stays inside the TV** (127.0.0.1). For things a normal app can't do on Android 14 (the Home button, removing apps, freeing memory, file access, installing APKs) the launcher connects to the TV's own ADB. The TV asks for permission the first time.
+- Devices are controlled **over your home network**. Tuya and MyDyson account sign-ins are used when adding or reconnecting a device through its account.
+- Account passwords and cloud tokens are used during sign-in only. The device credentials needed for local control (Tuya `local_key`, Dyson MQTT password, Eufy RTSP password) stay in the app's private storage on the TV.
+- **The launcher's ADB connection stays inside the TV** (`127.0.0.1:5555`). The TV asks for permission on first use. In **Developer options** you can revoke USB debugging authorizations, including after uninstalling the launcher.
+- **Remote buttons** uses an accessibility service for key events. It doesn't read screen content. The browser remote and file receiver use links with a pairing token on your local network.
 - Camera video doesn't go to the cloud; it comes over your home network with RTSP.
-- This repo contains no device keys, account details or IP addresses. `secrets/`, `devices.json`, `*.secrets.json` and `local.properties` are in `.gitignore`.
+- Keep device keys, account details and your TV address out of Git. `secrets/`, `devices.json`, `*.secrets.json`, `local.properties` and `tools/.tv` are in `.gitignore`.
 
 ## Requirements
 
 - Android TV or Google TV, Android 8.0 or later
-- **USB debugging** on the TV for the Home button, app cleanup, freeing memory and Files (the setup wizard shows how to turn it on)
+- **USB debugging** on the TV for Home button changes, removing apps, freeing RAM, file access and APK installation, remote button assignments, phone remote commands, the screensaver shortcut and restart. The setup wizard shows how to enable and authorize it.
+
+> **Using the old Genius Launcher (`dev.evim.tv`)?** The new signing key and package name (`com.meteciftci.geniustvlauncher`) mean the two apps install side by side. Install the new APK and open it from the apps list. If you tried **Update** in the old app and it reported an error, check whether the new app is already in the list. To restore any apps or sleep settings changed by the old wizard, first use **Genius settings → Undo the setup wizard's changes** in the old app. In the new app, confirm **Remove** when prompted to remove the old version. With ADB permission, Genius TV Launcher takes over Home if the old app held it, then removes the old app for the TV's main user. Set up your preferences and add your smart home devices again.
 
 ## Installation
 
 ### Prebuilt release
 
-1. Download the latest version from the [Releases](https://github.com/meteciftci/genius-launcher/releases) page. There are two editions:
-   - `genius-launcher-x.y.z.apk`: the full edition, with the smart home
-   - `genius-launcher-lite-x.y.z.apk`: **Lite**, without the smart home; the home screen, Files, weather and updates are the same
+1. Download the edition you want from [Releases](https://github.com/meteciftci/genius-tv-launcher/releases). Choose from these **2026.12.0** APKs.
+   - `genius-tv-launcher-2026.12.0.apk` for **Genius TV Launcher**, with smart home support
+   - `genius-tv-launcher-lite-2026.12.0.apk` for **Genius TV Launcher Lite**, with the same launcher, Files, Cleanup, weather and update features
 
-   Both are the same app, so one installs over the other and settings are kept. In-app updates download the edition you have installed.
-2. Install it on the TV from a computer (USB debugging must be on):
+   Smart home is exclusive to the full edition. Both editions use the same package name. With the same signing key, you can install one over the other and keep your settings. In-app updates download the installed edition.
+2. With Android SDK Platform-Tools on your computer and USB debugging enabled on the TV, use the TV's IP address in place of `192.168.1.50` and the filename of the APK you downloaded.
    ```bash
    adb connect 192.168.1.50:5555
-   adb install genius-launcher-x.y.z.apk
+   adb -s 192.168.1.50:5555 install -r genius-tv-launcher-2026.12.0.apk
    ```
-   If more than one device is connected, name it: `adb -s 192.168.1.50:5555 install -r genius-launcher-x.y.z.apk`
-3. Open **Genius Launcher** from the apps list. The setup wizard appears on first launch.
+   If the TV asks whether to authorize your computer, approve before running the install command.
+3. Open **Genius TV Launcher** or **Genius TV Launcher Lite** from the apps list. The setup wizard appears on first launch.
 
 ### Building from source
 
-You need JDK 17 and the Android SDK (platform 35, build-tools 35).
+You need JDK 17 and the Android SDK (platform 35, build-tools 34.0.0). On macOS, use Homebrew to install the tools.
 
 ```bash
 brew install openjdk@17
 brew install --cask android-commandlinetools android-platform-tools
-sdkmanager "platforms;android-35" "build-tools;35.0.0"
-git clone https://github.com/meteciftci/genius-launcher.git
-cd genius-launcher
+export JAVA_HOME="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home"
+sdkmanager "platforms;android-35" "build-tools;34.0.0"
+git clone https://github.com/meteciftci/genius-tv-launcher.git
+cd genius-tv-launcher
 ```
 
-Put the SDK path in `local.properties` (this file isn't committed):
+Put your SDK path in `local.properties`. The example below is for Homebrew on an Apple Silicon Mac.
 
 ```
 sdk.dir=/opt/homebrew/share/android-commandlinetools
 ```
 
-To add Tuya devices from the TV, also put the client ID for the QR sign-in in the same file. The public ID of Home Assistant's Tuya integration works; without it, the Tuya option in the panel doesn't work:
+To enable Tuya QR sign-in in the full edition, put the client ID and schema in the same file. For example, use the public values from [Home Assistant's Tuya integration](https://github.com/home-assistant/core/blob/dev/homeassistant/components/tuya/const.py).
 
 ```
 tuya.clientId=HA_3y9q4ak7g4ephrvke
 tuya.schema=haauthorize
 ```
 
-Put the TV's adb address in `tools/.tv` (not committed either):
+Put your TV's ADB address in `tools/.tv`, or set the `DEV` environment variable to override it.
 
 ```bash
 echo 192.168.1.50:5555 > tools/.tv
 ```
 
-Build a release and install it on the TV. The script compiles the app ahead of time on the device (avoiding stutter on the first launches) and opens it. Add `lite` for the Lite edition:
+Build and install the full release, or pass `lite` for the Lite edition. The script installs the APK, asks Android to compile the app ahead of time and opens it.
 
 ```bash
 zsh tools/install.sh
 zsh tools/install.sh lite
 ```
 
-Use `zsh tools/perf.sh` to measure smoothness. Helper scripts for Mi Box cleanup and sleep settings are in `tools/mibox/`.
+Gradle writes `tv-full-release.apk` and `tv-lite-release.apk` under `tv/build/outputs/apk/full/release/` and `tv/build/outputs/apk/lite/release/`, respectively. If the release key is absent, Gradle uses the debug key. Android requires the installed APK and its replacement to have matching signatures.
+
+Use `zsh tools/perf.sh` with Python 3 to measure frame times while moving between cards. An optional number sets how many times it moves in each direction (12 by default). The [Mi Box helpers](tools/mibox/) report device status (`durum.sh`), remove listed apps for user 0 (`kaldir.sh`) and restore them (`geri_yukle.sh`).
 
 #### Sample data
 
-When the launcher receives a `demo` request, it shows sample cards (Netflix, Disney+, HBO Max, Prime Video; letters instead of the real logos) instead of the TV's apps, and Istanbul as the city. The README screenshots were taken this way. No settings are written; the sample data is gone once the launcher is closed.
+Demo mode shows Istanbul and sample cards for Netflix, Disney+, HBO Max and Prime Video with letter icons, alongside selected apps already installed on the TV. The sample cards and city selection last until the launcher process ends.
 
 ```bash
-adb shell am start -n dev.evim.tv/.MainActivity --ez demo true
-adb shell cmd locale set-app-locales dev.evim.tv --locales en-US   # for English screenshots
+adb shell am start -n com.meteciftci.geniustvlauncher/dev.evim.tv.MainActivity --ez demo true
 ```
+
+On Android 13 and later, run `adb shell cmd locale set-app-locales com.meteciftci.geniustvlauncher --locales en-US` before opening demo mode if you want English screenshots.
 
 ## Usage
 
 | Remote | Action |
 | --- | --- |
-| OK | Open the app, device or file |
-| Hold OK | Menu: move, hide, pick a color, lock, rename, delete |
-| Home | Close any open panel and go back to the home screen (Files and settings too) |
+| OK | Open a card, folder or file, or toggle a relay |
+| Hold OK | Open the menu for the focused app card, device card, file or folder |
+| Move mode | Left/right for apps, up/down for device cards. OK or Back finishes. |
+| Home | Return to the home screen and close panels such as Files and Genius settings when Genius is your home screen |
 | Back | Close the panel; in Files, go up a folder |
 | Back twice on the home screen | Start the screensaver |
 | Arrow keys on a camera | Turn a Pan & Tilt camera |
@@ -144,35 +156,33 @@ adb shell cmd locale set-app-locales dev.evim.tv --locales en-US   # for English
 
 ### First-run setup wizard
 
-![Setup wizard](docs/screenshots/en/wizard.png)
+A four-screen wizard appears the first time the launcher opens. To run it again, open **Genius settings → Setup wizard**.
 
-A wizard appears the first time the launcher opens; every step can be skipped and it can be run again from Genius settings:
+1. **Allow the launcher to manage the TV** shows how to turn on USB debugging. When the TV asks for permission, first tick **Always allow from this computer**, then press **Allow**. The wizard detects the permission. Skipping without an ADB connection goes straight to **All set**.
+2. Use **Home button → Make it the home screen** to give Home to Genius TV Launcher, or choose **Skip**.
+3. **Remove apps you don't need** lists installed apps from the common list and, on Xiaomi devices, the Xiaomi list. Examples include Mi Wallpaper, analytics and ad services, Netflix and Play Movies. Recommended items are preselected unless they saved the current Wi-Fi network, in which case they're protected. **Remove … apps** removes the selection for the TV's main user and can be undone. The list leaves out Google TTS (`com.google.android.tts`) and the Miracast helper (`com.xiaomi.wfdsinkhelperservice`). You can also skip this step.
+4. Choose **Done** on **All set** to close the wizard.
 
-1. **The TV's own ADB**: Explains how to turn on USB debugging and brings up the TV's permission prompt. It notices within a few seconds when you allow it.
-2. **Home button**: Makes Genius Launcher the home screen (see below).
-3. **Cleanup**: Lists known bloatware for the brand (Xiaomi Mi Box and Mi TV Stick: PatchWall, Mi Wallpaper, analytics and ad services, plus preinstalled apps such as Netflix and Play Movies); recommended ones are selected. Apps aren't deleted, they're removed for the TV's user. An app that saved the Wi-Fi network you're connected to can't be selected.
-4. **Stay awake (optional)**: The box doesn't sleep when the TV turns off and stays on your home network.
-
-The wizard records what it changed (with the old setting values). **Undo the setup wizard's changes** in Genius settings restores only those; **Uninstall** offers to restore them first too.
+When the wizard has recorded changes, **Genius settings → Undo the setup wizard's changes** brings back removed apps, restores Home if the wizard changed it and restores any older sleep settings it recorded. **Genius settings → Uninstall and restore** returns Home to the system launcher and removes Genius and its data. If the wizard recorded other changes, you can choose to undo them as well.
 
 ### Home screen (Home button)
 
-Google TV ignores other launchers while its own home screen is enabled, and so does the older Android TV home screen. So the setup wizard and then the system home screen are turned off (not removed) and the Home button goes to Genius Launcher. If the app that saved the connected Wi-Fi network would be turned off, nothing is done. The setup wizard or Genius settings does this; for development, the same from a computer:
+Use the wizard or **Genius settings → Home button** to switch between Genius TV Launcher and the system home screen. Switching to Genius disables the installed system setup app first, then the Google TV or older Android TV home screen, while leaving the screensaver available. The in-app check blocks the switch if this would erase your current Wi-Fi network, and warns if other saved networks would be lost. You can also switch from a computer using the configured TV address.
 
 ```bash
-zsh tools/mibox/ana_ekran.sh genius   # Genius Launcher
-zsh tools/mibox/ana_ekran.sh google   # back to Google TV
+zsh tools/mibox/ana_ekran.sh genius   # Genius TV Launcher
+zsh tools/mibox/ana_ekran.sh google   # back to the system home screen
 ```
 
-If the launcher crashes 3 times in 5 minutes, it turns the system home screen back on by itself.
+If the launcher crashes 3 times in 5 minutes, it tries to restore the system home screen over ADB.
 
 ## Known limitations
 
 - **Tuya**: Versions 3.3 and 3.4 of the local protocol are supported, 3.5 isn't yet. Full control only for tried types (plugs/relays); unknown devices get on/off or status only. Pet feeders aren't supported: the Xenon X8605 we tried ignores the feed command on the home network and only feeds from the Tuya app, through the cloud.
 - **Dyson**: Tried with a heated purifier (527K); some values may be missing on other models.
-- **Eufy**: Only cameras that offer RTSP. Turning was tried with the Indoor Cam Pan & Tilt (T8410). With RTSP on, Eufy lowers the video to 1080p.
-- **App lock**: It only covers the cards in Genius; a locked app can still be opened by voice, from another app or from the TV's settings. It's meant to keep children from opening apps at random with the remote. If you forget the PIN, clear Genius's data from a computer with `adb shell pm clear dev.evim.tv`; settings and smart home devices go along with the PIN.
-- **Files**: Videos and music play in formats the device's hardware can decode. Installing the launcher's own APK from Files restarts the launcher.
+- **Eufy** support requires an RTSP stream. The Indoor Cam Pan & Tilt (T8410) was used to test turning the camera and provides a 1080p RTSP stream.
+- **App lock**: It only covers the cards in Genius; a locked app can still be opened by voice, from another app or from the TV's settings. It's meant to keep children from opening apps at random with the remote. If you forget the PIN, clear Genius's data from a computer with `adb shell pm clear com.meteciftci.geniustvlauncher`; settings and smart home devices go along with the PIN.
+- **Files** playback depends on the formats the launcher and TV can decode. Installing an APK that replaces the running launcher closes it. Open it again from the apps list.
 
 ## Credits
 

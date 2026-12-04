@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "genius-launcher"
+rootProject.name = "genius-tv-launcher"
 include(":tv")

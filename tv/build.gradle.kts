@@ -11,12 +11,14 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "dev.evim.tv"
+        // Eski yayın anahtarı kaybolunca uygulama yeni anahtar ve yeni paket adıyla yayınlandı (önceki: dev.evim.tv).
+        // Kod paketi (namespace) aynı kaldı; bileşen adlarında ".Sınıf" kısaltması bu yüzden kullanılmaz
+        applicationId = "com.meteciftci.geniustvlauncher"
         minSdk = 26
         targetSdk = 34
-        versionCode = 14
+        versionCode = 15
         // Güncelleme yöneticisini denemek için eski bir sürüm gibi derlenebilir: -PversionName=0.0.9
-        versionName = providers.gradleProperty("versionName").getOrElse("2026.10.2")
+        versionName = providers.gradleProperty("versionName").getOrElse("2026.12.0")
 
         // Tuya QR girişinin istemci kimliği koda değil git'e girmeyen local.properties'e yazılır
         val local = Properties().apply {
@@ -41,11 +43,11 @@ android {
 
     // Yayın anahtarı repo dışında durur, parolası macOS Anahtar Zinciri'nden okunur. Anahtarı olmayanlar
     // (başka geliştiriciler) release derlemesini debug anahtarıyla imzalar.
-    val releaseKey = File(System.getProperty("user.home"), ".android/genius-release.jks")
+    val releaseKey = File(System.getProperty("user.home"), ".android/genius-tv-launcher-release.jks")
     if (releaseKey.exists()) {
         signingConfigs.create("release") {
             val password = providers.exec {
-                commandLine("security", "find-generic-password", "-s", "genius-launcher-release", "-w")
+                commandLine("security", "find-generic-password", "-s", "genius-tv-launcher-release", "-w")
             }.standardOutput.asText.get().trim()
             storeFile = releaseKey
             storePassword = password

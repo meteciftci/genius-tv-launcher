@@ -1,5 +1,7 @@
 package dev.evim.tv.data
 
+import android.content.ComponentName
+import dev.evim.tv.MainActivity
 import android.content.Context
 import dev.evim.tv.BuildConfig
 import org.json.JSONObject
@@ -34,7 +36,7 @@ class Updater(private val context: Context) {
         val version = release.optString("tag_name").removePrefix("v")
         if (!isNewer(version, currentVersion)) return null
         val assets = release.optJSONArray("assets") ?: return null
-        // Her sürüm kendi dosyasını alır: lite "genius-launcher-lite-x.y.z.apk", tam "genius-launcher-x.y.z.apk"
+        // Her sürüm kendi dosyasını alır: lite "genius-tv-launcher-lite-x.y.z.apk", tam "genius-tv-launcher-x.y.z.apk"
         val apk = (0 until assets.length()).map { assets.getJSONObject(it) }.firstOrNull {
             val name = it.optString("name")
             name.endsWith(".apk") && name.contains("-lite-") == !BuildConfig.SMART_HOME
@@ -101,7 +103,7 @@ class Updater(private val context: Context) {
         adb.push(apk, REMOTE_APK)
         apk.delete()
         val script = "pm install -r $REMOTE_APK; echo \$? > $REMOTE_RESULT; rm -f $REMOTE_APK;" +
-            " am start -n ${context.packageName}/.MainActivity"
+            " am start -n ${ComponentName(context, MainActivity::class.java).flattenToShortString()}"
         adb.shell("rm -f $REMOTE_RESULT; setsid nohup sh -c ${quote(script)} > /dev/null 2>&1 < /dev/null &")
         // Kurulum başarılıysa buraya dönülmeden süreç kapanır
         repeat(INSTALL_WAIT_S) {
@@ -136,8 +138,8 @@ class Updater(private val context: Context) {
     private fun quote(text: String) = "'" + text.replace("'", "'\\''") + "'"
 
     companion object {
-        private const val LATEST_URL = "https://api.github.com/repos/meteciftci/genius-launcher/releases/latest"
-        private const val USER_AGENT = "genius-launcher"
+        private const val LATEST_URL = "https://api.github.com/repos/meteciftci/genius-tv-launcher/releases/latest"
+        private const val USER_AGENT = "genius-tv-launcher"
         private const val TIMEOUT_MS = 15_000
         private const val INSTALL_WAIT_S = 90
         private const val REMOTE_APK = "/data/local/tmp/genius-update.apk"

@@ -1,5 +1,7 @@
 package dev.evim.tv.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import dev.evim.tv.BuildConfig
 import dev.evim.tv.R
 import androidx.compose.ui.res.stringResource
@@ -25,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,11 +36,13 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -54,6 +59,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,9 +67,9 @@ import androidx.tv.material3.Text
 import dev.evim.tv.LauncherViewModel
 import dev.evim.tv.data.FILES_APP
 import dev.evim.tv.data.LauncherApp
-import dev.evim.tv.data.weatherDescription
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
+import kotlinx.coroutines.flow.first
 import java.util.Calendar
 
 @Composable
@@ -79,6 +85,7 @@ fun HomeScreen(vm: LauncherViewModel) {
     var showSmartHome by remember { mutableStateOf(false) }
     var showWizard by remember { mutableStateOf(false) }
     var showFiles by remember { mutableStateOf(false) }
+    var showCleanup by remember { mutableStateOf(false) }
     var showRestart by remember { mutableStateOf(false) }
     var showPhoneRemote by remember { mutableStateOf(false) }
     // PIN doğru girilince yapılacak iş; PIN yoksa önce oluşturulup sonra yapılacak iş
@@ -92,6 +99,10 @@ fun HomeScreen(vm: LauncherViewModel) {
     // Şehir ayarlardan seçildiyse sonunda hava paneline değil ayarlara dönülür
     var cityFromSettings by remember { mutableStateOf(false) }
     val firstCard = remember { FocusRequester() }
+    val firstTopAction = remember { FocusRequester() }
+    val weatherFocus = remember { FocusRequester() }
+    val appRowState = rememberLazyListState()
+    val windowInfo = LocalWindowInfo.current
 
     // Odaktaki uygulama listede değiştiyse (renk, sıra) güncel halini kullan
     val current = focused?.let { f -> vm.apps.firstOrNull { it.packageName == f.packageName } } ?: vm.apps.firstOrNull()
@@ -99,8 +110,13 @@ fun HomeScreen(vm: LauncherViewModel) {
     val accentState = animateColorAsState(current?.color ?: EvimColors.Picks.last(), tween(500), label = "accent")
     val accent: () -> Color = { accentState.value }
 
-    LaunchedEffect(vm.apps.isNotEmpty()) {
-        if (vm.apps.isNotEmpty()) runCatching { firstCard.requestFocus() }
+    // İlk açılışta pencere odaklanıp ilk uygulama kartı yerleşene kadar bekle.
+    LaunchedEffect(Unit) {
+        snapshotFlow {
+            windowInfo.isWindowFocused && !vm.setupPending && !showWizard &&
+                appRowState.layoutInfo.visibleItemsInfo.any { it.index == 0 }
+        }.first { it }
+        firstCard.requestFocus()
     }
 
     // Home tuşu açık olan her şeyi kapatır; kurulum sihirbazı bitmediyse açık kalır
@@ -116,6 +132,7 @@ fun HomeScreen(vm: LauncherViewModel) {
         showSmartHome = false
         showWizard = false
         showFiles = false
+        showCleanup = false
         showRestart = false
         showPhoneRemote = false
         afterPin = null
@@ -155,15 +172,38 @@ fun HomeScreen(vm: LauncherViewModel) {
 
         // Alt boşluk dar: uygulama kartları ekranın altına yakın dursun
         Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 30.dp, bottom = 14.dp)) {
-            TopBar(vm = vm, onWeatherClick = { showWeather = true }, onSmartHome = { showSmartHome = true }, onGeniusSettings = { withPin { settingsAtUpdate = false; showSettings = true } }, onPhoneRemote = { withPin { showPhoneRemote = true } }, onRestart = { showRestart = true })
-            vm.updateNotice?.let { update ->
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    UpdateCard(
-                        version = update.version,
-                        onUpdate = { withPin { settingsAtUpdate = true; showSettings = true } },
-                        onIgnore = { vm.ignoreUpdate(update) },
-                    )
+            TopBar(
+                vm = vm,
+                onSmartHome = { showSmartHome = true },
+                onGeniusSettings = { withPin { settingsAtUpdate = false; showSettings = true } },
+                onPhoneRemote = { withPin { showPhoneRemote = true } },
+                onCleanup = {
+                    if (FILES_APP in vm.lockedApps) withPin { showCleanup = true } else showCleanup = true
+                },
+                onRestart = { showRestart = true },
+                firstActionModifier = Modifier
+                    .focusRequester(firstTopAction)
+                    .focusProperties { start = weatherFocus },
+            )
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.fillMaxWidth()) {
+                WeatherWidget(
+                    city = vm.city.name,
+                    forecast = vm.forecast,
+                    onWeatherClick = { showWeather = true },
+                    modifier = Modifier.focusRequester(weatherFocus).focusProperties {
+                        up = firstTopAction
+                        if (!BuildConfig.SMART_HOME || vm.homeDevices.isEmpty()) end = firstTopAction
+                    },
+                )
+                vm.updateNotice?.let { update ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        UpdateCard(
+                            version = update.version,
+                            onUpdate = { withPin { settingsAtUpdate = true; showSettings = true } },
+                            onIgnore = { vm.ignoreUpdate(update) },
+                        )
+                    }
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -178,6 +218,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                 MoveHint(moving = movingPackage != null)
             }
             LazyRow(
+                state = appRowState,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 // Odakta büyüyen kart ve arkasındaki hale kesilmesin
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 18.dp),
@@ -188,7 +229,9 @@ fun HomeScreen(vm: LauncherViewModel) {
                         app = app,
                         moving = movingPackage == app.packageName,
                         locked = app.packageName in vm.lockedApps,
-                        modifier = if (index == 0) Modifier.focusRequester(firstCard) else Modifier,
+                        modifier = if (index == 0) {
+                            Modifier.focusRequester(firstCard).focusProperties { up = weatherFocus }
+                        } else Modifier,
                         onFocused = { focused = app },
                         onClick = {
                             if (movingPackage != null) movingPackage = null else open(app)
@@ -235,6 +278,20 @@ fun HomeScreen(vm: LauncherViewModel) {
         }
         if (showFiles) {
             FilesDialog(onInstalled = vm::refresh, onDismiss = { showFiles = false })
+        }
+        if (showCleanup) CleanupDialog(onDismiss = { showCleanup = false })
+        // Eski paket adıyla kurulu sürümden geçiş: Home'u devralıp eskisini kaldırmayı önerir
+        if (vm.showLegacyTakeover) {
+            val legacyScope = rememberCoroutineScope()
+            var legacyError by remember { mutableStateOf<Int?>(null) }
+            ConfirmPanel(
+                title = stringResource(R.string.legacy_title),
+                body = legacyError?.let { stringResource(it) } ?: stringResource(R.string.legacy_body),
+                confirm = stringResource(R.string.legacy_confirm),
+                danger = false,
+                onConfirm = { legacyScope.launch { legacyError = vm.takeOverLegacy() } },
+                onDismiss = vm::dismissLegacy,
+            )
         }
         if (showPhoneRemote) PhoneRemoteDialog(vm = vm, onDismiss = { showPhoneRemote = false })
         if (showRestart) {

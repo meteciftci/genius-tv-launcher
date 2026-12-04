@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">Genius Launcher</string>
+    <string name="app_name" translatable="false">Genius TV Launcher</string>
     <!-- Title of the TV settings page opened by the Bluetooth shortcut; must match the system's own title -->
     <string name="accessories_title">Remotes &amp; Accessories</string>
 
@@ -98,7 +98,7 @@
     <string name="percent">%d%%</string>
     <string name="ram_free">⚡ Free up</string>
     <string name="ram_freeing">Freeing…</string>
-    <string name="ram_approve_on_tv">Approve on the TV</string>
+    <string name="ram_approve_on_tv">TV: Always allow</string>
     <string name="ram_freed">+%d MB</string>
     <string name="ram_already_free">Already free</string>
     <string name="ram_denied">Permission denied</string>
@@ -190,7 +190,7 @@
     <string name="settings_title">Genius settings</string>
     <string name="settings_city">Weather city</string>
     <string name="settings_home">Home button</string>
-    <string name="settings_home_genius" translatable="false">Genius Launcher</string>
+    <string name="settings_home_genius" translatable="false">Genius TV Launcher</string>
     <string name="settings_home_google" translatable="false">Google TV</string>
     <string name="settings_subtitle">The launcher\'s own settings; the TV\'s settings stay in the gear icon</string>
     <string name="settings_hidden_count">%d hidden</string>
@@ -202,7 +202,7 @@
     <string name="settings_wizard">Setup wizard</string>
     <string name="settings_undo_setup">Undo the setup wizard\'s changes</string>
     <string name="undo_setup_title">Undo the setup wizard\'s changes?</string>
-    <string name="undo_setup_body">The apps it removed come back, the sleep settings return to their old values and, if the wizard changed it, the Home button goes back to Google TV. Nothing else is touched.</string>
+    <string name="undo_setup_body">The apps it removed come back. If an earlier version saved your sleep settings, those values are restored. If the wizard changed the Home button, it goes back to Google TV.</string>
     <string name="undo_setup_confirm">Undo</string>
     <string name="uninstall_restore_body">The setup wizard removed apps or changed settings on this TV. You can bring those back too.</string>
     <string name="uninstall_restore_confirm">Bring them back and uninstall</string>
@@ -216,14 +216,13 @@
     <string name="wizard_skip">Skip</string>
     <string name="wizard_check_again">Check again</string>
     <string name="wizard_open_settings">Open Settings</string>
-    <string name="wizard_optional">optional</string>
     <string name="wizard_adb_title">Allow the launcher to manage the TV</string>
     <string name="wizard_adb_why">Taking over the Home button, removing apps and freeing memory need the TV\'s own debugging connection. It stays inside the TV.</string>
     <string name="wizard_adb_ready">Connected to the TV.</string>
     <string name="wizard_adb_off">USB debugging is off. In Settings → System (or Device Preferences) → About, press Android TV OS build 7 times. Then in Developer options turn on USB debugging and come back.</string>
-    <string name="wizard_adb_permission">The TV should be asking "Allow USB debugging?". Tick "Always allow" and press Allow, then check again.</string>
+    <string name="wizard_adb_permission">When the TV asks to allow USB debugging, first tick \"Always allow from this computer\", then press Allow.</string>
     <string name="wizard_home_title">Home button</string>
-    <string name="wizard_home_done">Genius Launcher is already the home screen.</string>
+    <string name="wizard_home_done">Genius TV Launcher is already the home screen.</string>
     <string name="wizard_home_do">Make it the home screen</string>
     <string name="wizard_cleanup_title">Remove apps you don\'t need</string>
     <string name="wizard_cleanup_xiaomi">Xiaomi list</string>
@@ -238,14 +237,8 @@
     <string name="cleanup_label_feedback">Google feedback sender</string>
     <string name="cleanup_label_bugreport">Bug report sender</string>
     <string name="cleanup_label_recommendations">Home screen recommendations</string>
-    <string name="cleanup_label_miracast">Miracast mirroring helper</string>
     <string name="cleanup_label_calendar">Google Calendar sync</string>
-    <string name="cleanup_label_tts">Google text-to-speech</string>
     <string name="wizard_cleanup_do">Remove %d apps</string>
-    <string name="wizard_awake_title">Keep the box awake</string>
-    <string name="wizard_awake_body">When the TV turns off the box keeps running and stays on the home network, so smart home devices answer right away. It uses a little more power.</string>
-    <string name="wizard_awake_done">The box stays awake.</string>
-    <string name="wizard_awake_do">Keep it awake</string>
     <string name="wizard_done_title">All set</string>
     <string name="wizard_done_body">You can run this again or undo what it changed from Genius settings. Add smart home devices from the Home chip at the top.</string>
     <string name="wizard_done_no_adb">Without the debugging connection the other steps were skipped. You can run the wizard again from Genius settings.</string>
@@ -254,23 +247,23 @@
     <string name="power_body">Restart the box? Open apps close and the box starts again within a minute.</string>
     <string name="power_restart">Restart</string>
     <string name="settings_uninstall">Uninstall and restore</string>
-    <string name="home_to_genius_title">Make Genius Launcher the home screen?</string>
+    <string name="home_to_genius_title">Make Genius TV Launcher the home screen?</string>
     <string name="home_to_genius_body">Google TV\'s home screen and its setup app are turned off, not removed. The screensaver stays.</string>
     <string name="home_erases_networks">Some Wi-Fi networks saved by Google TV\'s setup will be erased. The network you\'re connected to stays.</string>
     <string name="home_blocked">Google TV\'s setup saved the Wi-Fi network you\'re connected to, and turning it off would erase it. Forget the network in Settings, connect again, then try once more.</string>
     <string name="home_to_google_title">Give the Home button back to Google TV?</string>
     <string name="home_to_google_body">Google TV\'s home screen and its setup app are turned back on.</string>
     <string name="switch_confirm">Switch</string>
-    <string name="uninstall_title">Uninstall Genius Launcher?</string>
+    <string name="uninstall_title">Uninstall Genius TV Launcher?</string>
     <string name="uninstall_body">The Home button goes back to Google TV, then the app and its data (device keys, names, order) are removed. The TV keeps the app\'s USB debugging permission; you can revoke it in Developer options.</string>
     <string name="uninstall_confirm">Uninstall</string>
-    <string name="adb_needs_permission">Approve the USB debugging prompt on the TV, then try again.</string>
+    <string name="adb_needs_permission">In the TV\'s USB debugging prompt, first tick \"Always allow from this computer\", then press Allow and try again.</string>
     <string name="adb_off">USB debugging is off. Turn it on in Developer options.</string>
     <string name="action_failed">Couldn\'t finish. Try again.</string>
     <string name="working">Working…</string>
     <string name="about_version">Version %s</string>
     <string name="about_body">Open source Android TV launcher. The Home button approach is inspired by Free My TV (MIT).</string>
-    <string name="about_source" translatable="false">github.com/meteciftci/genius-launcher</string>
+    <string name="about_source" translatable="false">github.com/meteciftci/genius-tv-launcher</string>
 
     <!-- Dosyalar -->
     <string name="files_title">Files</string>
@@ -278,8 +271,8 @@
     <string name="files_hint">OK opens · hold OK for more · Back goes up a folder</string>
     <string name="files_loading">Loading…</string>
     <string name="files_empty">This folder is empty.</string>
-    <string name="files_access_adb_off">Files needs USB debugging to get access to storage. Turn it on in the setup wizard (Genius settings).</string>
-    <string name="files_access_denied">The TV didn\'t allow USB debugging for Genius Launcher. Allow it in the setup wizard (Genius settings).</string>
+    <string name="files_access_adb_off">Files needs USB debugging to access storage. Turn it on in the setup wizard in Genius settings. When the TV prompts you, first tick \"Always allow from this computer\", then press Allow.</string>
+    <string name="files_access_denied">The TV didn\'t grant USB debugging permission. Open the setup wizard in Genius settings. In the TV prompt, first tick \"Always allow from this computer\", then press Allow.</string>
     <string name="files_cannot_open">This file can\'t be opened on this TV.</string>
     <string name="files_open_with">Open with another app</string>
     <string name="files_delete">Delete</string>
@@ -299,11 +292,29 @@
     <string name="files_internal">Internal storage</string>
     <string name="files_rename_title">Rename</string>
 
+    <!-- Depolama temizliği -->
+    <string name="storage_cleanup_title">Cleanup</string>
+    <string name="storage_cleanup_all_storage">All storage</string>
+    <string name="storage_cleanup_close">Close</string>
+    <string name="storage_cleanup_scanning">Scanning… · %1$d checked</string>
+    <string name="storage_cleanup_no_storage">No mounted storage found.</string>
+    <string name="storage_cleanup_empty">No cleanup candidates found.</string>
+    <string name="storage_cleanup_large">Large files</string>
+    <string name="storage_cleanup_junk">Junk files</string>
+    <string name="storage_cleanup_empty_folders">Empty folders</string>
+    <string name="storage_cleanup_category_size">%1$s · %2$s</string>
+    <string name="storage_cleanup_delete_selected">Delete selected (%1$s)</string>
+    <string name="storage_cleanup_confirm_title">Delete selected items?</string>
+    <string name="storage_cleanup_confirm_body">Items selected: %1$d. Deleting them is permanent.</string>
+    <string name="storage_cleanup_deleting">Deleting…</string>
+    <string name="storage_cleanup_freed">Space freed: %1$s</string>
+    <string name="storage_cleanup_delete_failed">Items that could not be deleted: %1$d</string>
+
     <!-- Güncelleme -->
     <string name="update_available">Update available</string>
     <string name="update_check">Check for updates</string>
     <string name="update_checking">Looking for a new version…</string>
-    <string name="update_none">Genius Launcher is up to date.</string>
+    <string name="update_none">Genius TV Launcher is up to date.</string>
     <string name="update_title">Version %s</string>
     <string name="update_current">Installed now: %s</string>
     <string name="update_later">Later</string>
@@ -364,7 +375,7 @@
     <string name="keys_prime">Prime Video button</string>
     <string name="keys_tvplus">Xiaomi TV+ button</string>
     <string name="keys_apps">Apps button</string>
-    <string name="keys_service_label">Genius Launcher remote buttons</string>
+    <string name="keys_service_label">Genius TV Launcher remote buttons</string>
     <string name="keys_service_description">Catches the remote buttons you assigned and opens the chosen app. Screen content is not read.</string>
     <string name="remote_title">Phone remote</string>
     <string name="remote_subtitle">Control the TV from a phone browser, no app needed</string>
@@ -375,4 +386,7 @@
     <string name="remote_turn_on">Turn on</string>
     <string name="remote_turn_off">Turn off</string>
     <string name="remote_reset">Reset pairing</string>
+    <string name="legacy_title">Remove the old Genius Launcher?</string>
+    <string name="legacy_body">The old version of this app (Genius Launcher) is still on this TV. If it has the Home button, Genius TV Launcher takes it over, then the old one is removed. Its settings and smart home devices can\'t be carried over; add them again. To undo what the old setup wizard changed on the TV (removed apps, sleep settings), first use Genius settings → Undo the setup wizard\'s changes in the old app.</string>
+    <string name="legacy_confirm">Remove</string>
 </resources>

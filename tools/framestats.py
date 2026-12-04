@@ -1,6 +1,6 @@
 """`dumpsys gfxinfo <pkg> framestats` çıktısından aşama sürelerini (ms) özetler.
 
-Kullanım: adb shell dumpsys gfxinfo dev.evim.tv framestats | python3 tools/framestats.py
+Kullanım: adb shell dumpsys gfxinfo com.meteciftci.geniustvlauncher framestats | python3 tools/framestats.py
 """
 import statistics
 import sys
