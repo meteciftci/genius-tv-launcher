@@ -67,8 +67,7 @@ internal class Backup(private val context: Context) {
         val created = Instant.now()
         val home = if (includeHome) {
             check(BuildConfig.SMART_HOME)
-            val file = SmartHome.configFile(context)
-            if (file.exists()) readBackupObject(readBackupText(file)) else JSONObject()
+            SmartHome.shared(context).exportConfig()
         } else null
         val snapshot = BackupSnapshot(
             appVersion, created, BackupEdition.current,

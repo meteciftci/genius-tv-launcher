@@ -188,6 +188,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var homeConfigured by mutableStateOf(false)
         private set
+    var homeCredentialsLost by mutableStateOf(false)
+        private set
     private var homeJob: Job? = null
     private var homeVisible = false
     private var remoteHomeUntil = 0L
@@ -317,6 +319,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { home.load() }
                 home.isConfigured
             }
+            homeCredentialsLost = home.credentialsLost
+            if (homeCredentialsLost) homeDevices = emptyList()
             while (isActive && homeConfigured && (homeVisible || remoteHomeActive())) {
                 homeDevices = present(homeIo { home.poll() })
                 delay(HOME_REFRESH_MS)
@@ -374,6 +378,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             prefs.forgetDevice(device.key)
             homeDevices = homeDevices.filter { it.key != device.key }
             homeConfigured = home.isConfigured
+            homeCredentialsLost = home.credentialsLost
         }
     }
 
@@ -413,6 +418,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun addTuya(devices: List<TuyaAccountDevice>, lan: Map<String, TuyaLanDevice>) {
         homeIo { home.addTuya(devices, lan) }
         homeConfigured = home.isConfigured
+        homeCredentialsLost = home.credentialsLost
         startHomeUpdates()
     }
 
@@ -452,6 +458,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 homeIo { home.addCamera(name, camera, user, password, did) }
                 withContext(Dispatchers.Main) {
                     homeConfigured = home.isConfigured
+                    homeCredentialsLost = home.credentialsLost
                     startHomeUpdates()
                 }
                 return@withContext check
@@ -475,6 +482,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun addDyson(devices: List<DysonAccountDevice>, ips: Map<String, String>) {
         homeIo { home.addDyson(devices, ips) }
         homeConfigured = home.isConfigured
+        homeCredentialsLost = home.credentialsLost
         startHomeUpdates()
     }
 
@@ -525,7 +533,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         remoteEnabled = prefs.remoteEnabled
         remoteUrl = null
         refreshRemoteUrl()
-        if (restoreHome) homeDevices = emptyList()
+        if (restoreHome) {
+            homeDevices = emptyList()
+            homeCredentialsLost = home.credentialsLost
+        }
         startHomeUpdates()
         publish()
         refresh()

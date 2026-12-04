@@ -76,6 +76,7 @@ fun SmartHomeDialog(vm: LauncherViewModel, startAtAdd: Boolean, onDismiss: () ->
             when (val current = step) {
                 HomeStep.List -> {
                     PanelHeader(stringResource(R.string.smart_home_title), stringResource(R.string.smart_home_subtitle), Icons.Rounded.Home)
+                    if (vm.homeCredentialsLost) PanelNote(stringResource(R.string.home_credentials_lost), EvimColors.Warning)
                     Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
                         ListRow(
                             stringResource(R.string.smart_home_add),
@@ -97,6 +98,7 @@ fun SmartHomeDialog(vm: LauncherViewModel, startAtAdd: Boolean, onDismiss: () ->
                 }
                 HomeStep.Add -> {
                     PanelHeader(stringResource(R.string.smart_home_add_question), stringResource(R.string.smart_home_add_subtitle), Icons.Rounded.Add)
+                    if (vm.homeCredentialsLost) PanelNote(stringResource(R.string.home_credentials_lost), EvimColors.Warning)
                     CardRow {
                         ChoiceCard(
                             Icons.Rounded.Outlet,
