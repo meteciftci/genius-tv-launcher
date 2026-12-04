@@ -6,8 +6,6 @@ Android TV ve Google TV için reklamsız, sade bir ana ekran. Evdeki akıllı ci
 
 ![Ana ekran](docs/screenshots/tr/home.png)
 
-Ekran görüntüleri arayüzün önceki bir sürümünden.
-
 > Denenen cihazlar:
 > - Xiaomi Mi Box S 2. nesil (Google TV, Android 14)
 > - Xiaomi Mi Box S 1. nesil (Android TV, Android 9)
@@ -40,6 +38,8 @@ Ekran görüntüleri arayüzün önceki bir sürümünden.
 ![Akıllı ev](docs/screenshots/tr/smart-home.png)
 
 ![Dosyalar](docs/screenshots/tr/files.png)
+
+![Temizlik](docs/screenshots/tr/cleanup.png)
 
 ## Akıllı ev
 
@@ -155,6 +155,8 @@ Android 13 ve üzerinde, İngilizce ekran görüntüsü almak için demo modunu 
 ![Genius ayarları](docs/screenshots/tr/settings.png)
 
 ### İlk kurulum sihirbazı
+
+![Kurulum sihirbazı](docs/screenshots/tr/wizard.png)
 
 Dört ekranlı sihirbaz launcher ilk açıldığında çıkar. Yeniden çalıştırmak için **Genius ayarları → Kurulum sihirbazı**'nı açın.
 

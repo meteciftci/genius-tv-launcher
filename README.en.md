@@ -6,8 +6,6 @@ A clean, ad-free home screen for Android TV and Google TV. It also controls the 
 
 ![Home screen](docs/screenshots/en/home.png)
 
-The screenshots show an earlier version of the interface.
-
 > Tried on:
 > - Xiaomi Mi Box S 2nd gen (Google TV, Android 14)
 > - Xiaomi Mi Box S 1st gen (Android TV, Android 9)
@@ -40,6 +38,8 @@ The screenshots show an earlier version of the interface.
 ![Smart home](docs/screenshots/en/smart-home.png)
 
 ![Files](docs/screenshots/en/files.png)
+
+![Cleanup](docs/screenshots/en/cleanup.png)
 
 ## Smart home
 
@@ -155,6 +155,8 @@ On Android 13 and later, run `adb shell cmd locale set-app-locales com.meteciftc
 ![Genius settings](docs/screenshots/en/settings.png)
 
 ### First-run setup wizard
+
+![Setup wizard](docs/screenshots/en/wizard.png)
 
 A four-screen wizard appears the first time the launcher opens. To run it again, open **Genius settings → Setup wizard**.
 
