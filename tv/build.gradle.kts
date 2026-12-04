@@ -54,6 +54,9 @@ android {
             keyAlias = "genius"
             keyPassword = password
         }
+    } else {
+        // Yayınlanacak APK debug anahtarıyla imzalanırsa kurulu sürümlerin üzerine kurulamaz; gözden kaçmasın
+        logger.warn("UYARI: ${releaseKey.path} yok; release APK debug anahtarıyla imzalanacak, yayınlamayın.")
     }
 
     buildTypes {

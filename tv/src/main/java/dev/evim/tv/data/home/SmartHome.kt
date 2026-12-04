@@ -40,6 +40,7 @@ fun HomeDevice.withName(name: String): HomeDevice = when (this) {
  */
 class SmartHome(private val context: Context) {
     private val stored = configFile(context)
+    private val lastGood = File(context.filesDir, "home.json.good")
     private var tuya: Map<String, TuyaEntry> = emptyMap()
     private var dyson: Map<String, DysonEntry> = emptyMap()
     private var cameras: Map<String, CameraEntry> = emptyMap()
@@ -51,7 +52,26 @@ class SmartHome(private val context: Context) {
 
     val isConfigured: Boolean get() = tuya.isNotEmpty() || dyson.isNotEmpty() || cameras.isNotEmpty()
 
-    fun load() = load(if (stored.exists()) JSONObject(stored.readText()) else JSONObject())
+    /**
+     * Kayıt bozuk okunursa son sağlam kopyadan yüklenir; bozuk dosyanın üzerine yazılmaz ki elle kurtarılabilsin.
+     * Başarılı her okumadan sonra sağlam kopya yenilenir.
+     */
+    fun load() {
+        if (!stored.exists()) return load(JSONObject())
+        val json = runCatching { JSONObject(stored.readText()) }.getOrElse { error ->
+            val good = lastGood.takeIf { it.exists() } ?: throw error
+            JSONObject(good.readText()).also { recovered ->
+                // Bozuk dosya incelenebilsin diye kenara alınır; sonraki kayıtlar sağlam hâlin üzerine yapılır
+                stored.copyTo(File(stored.path + ".broken"), overwrite = true)
+                save(recovered)
+            }
+        }
+        load(json)
+        runCatching { lastGood.writeBackupAtomically(json.toString().toByteArray(Charsets.UTF_8)) }
+    }
+
+    /** Yazma yarıda kesilse de eski ya da yeni hâl kalır, yarım dosya kalmaz. */
+    private fun save(json: JSONObject) = stored.writeBackupAtomically(json.toString().toByteArray(Charsets.UTF_8))
 
     internal fun restoreBackup(config: JSONObject) {
         load(config, replace = true)
@@ -98,7 +118,7 @@ class SmartHome(private val context: Context) {
             val kept = json.optJSONArray(list).objects().filter { it.optString(id) != key }
             json.put(list, JSONArray(kept))
         }
-        stored.writeText(json.toString())
+        save(json)
         load()
     }
 
@@ -120,7 +140,7 @@ class SmartHome(private val context: Context) {
             byId[device.id] = entry
         }
         json.put("tuya", JSONArray(byId.values))
-        stored.writeText(json.toString())
+        save(json)
         load()
     }
 
@@ -135,7 +155,7 @@ class SmartHome(private val context: Context) {
             bySerial[device.serial] = entry
         }
         json.put("dyson", JSONArray(bySerial.values))
-        stored.writeText(json.toString())
+        save(json)
         load()
     }
 
@@ -153,7 +173,7 @@ class SmartHome(private val context: Context) {
         entry.put("ip", camera.ip).put("user", user).put("password", password)
         if (did != null) entry.put("did", did)
         json.put("eufy", JSONArray(list))
-        stored.writeText(json.toString())
+        save(json)
         load()
     }
 
@@ -209,7 +229,7 @@ class SmartHome(private val context: Context) {
             }
         }
         if (changed) {
-            stored.writeText(json.toString())
+            save(json)
             load()
         }
         return changed
@@ -231,7 +251,7 @@ class SmartHome(private val context: Context) {
             }
         }
         if (changed) {
-            stored.writeText(json.toString())
+            save(json)
             load()
         }
         return changed
@@ -252,7 +272,7 @@ class SmartHome(private val context: Context) {
             }
         }
         if (changed) {
-            stored.writeText(json.toString())
+            save(json)
             load()
         }
         return changed

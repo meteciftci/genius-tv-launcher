@@ -3,6 +3,7 @@ package dev.evim.tv.data
 import android.content.ComponentName
 import dev.evim.tv.MainActivity
 import android.content.Context
+import androidx.core.content.pm.PackageInfoCompat
 import dev.evim.tv.BuildConfig
 import org.json.JSONObject
 import java.io.File
@@ -100,6 +101,7 @@ class Updater(private val context: Context) {
      * bakılarak hata fırlatılır; başarılı olursa bu fonksiyon dönmeden süreç kapanır.
      */
     fun install(apk: File) {
+        verify(apk)
         adb.push(apk, REMOTE_APK)
         apk.delete()
         val script = "pm install -r $REMOTE_APK; echo \$? > $REMOTE_RESULT; rm -f $REMOTE_APK;" +
@@ -115,6 +117,25 @@ class Updater(private val context: Context) {
             }
         }
         throw UpdateException(UpdateException.Reason.CORRUPT)
+    }
+
+    /**
+     * İndirilen APK'nın bu uygulamanın daha yeni bir sürümü olduğunu denetler. SHA-256 özeti yalnızca dosyanın
+     * bozulmadan indiğini gösterir; yayına yanlış bir APK konduysa (başka paket, eski sürüm) bunu bu yakalar.
+     * İmza ayrıca karşılaştırılmaz: paket aynıysa Android farklı imzalı APK'yı zaten kurmaz, Android 9'da da
+     * arşivdeki imza her zaman okunamıyor.
+     */
+    private fun verify(apk: File) {
+        val pm = context.packageManager
+        val candidate = pm.getPackageArchiveInfo(apk.path, 0)
+        val installed = pm.getPackageInfo(context.packageName, 0)
+        val ok = candidate != null &&
+            candidate.packageName == context.packageName &&
+            PackageInfoCompat.getLongVersionCode(candidate) > PackageInfoCompat.getLongVersionCode(installed)
+        if (!ok) {
+            apk.delete()
+            throw UpdateException(UpdateException.Reason.CORRUPT)
+        }
     }
 
     private fun get(url: String): String {
