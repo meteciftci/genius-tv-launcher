@@ -3,6 +3,7 @@ package dev.evim.tv.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Text
+import dev.evim.tv.BuildConfig
 import dev.evim.tv.LauncherViewModel
 import dev.evim.tv.R
 
@@ -50,6 +52,9 @@ fun PhoneRemoteDialog(vm: LauncherViewModel, onDismiss: () -> Unit) {
                         Spacer(Modifier.width(24.dp))
                         Column(Modifier.weight(1f)) {
                             PanelText(stringResource(R.string.remote_body))
+                            Spacer(Modifier.height(8.dp))
+                            val features = if (BuildConfig.SMART_HOME) R.string.remote_features_full else R.string.remote_features
+                            PanelText(stringResource(features))
                             Text(url, color = EvimColors.TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                         }
                     }

@@ -430,4 +430,20 @@
     <string name="app_uninstall_title">%1$s kaldırılsın mı?</string>
     <string name="app_uninstall_body">Uygulama ve verileri bu TV\'den silinecek.</string>
     <string name="app_uninstalled">Uygulama kaldırıldı.</string>
+    <string name="remote_features">Telefonunuzdan bağlantı gönderin ve uygulamaları açın.</string>
+    <string name="remote_features_full">Telefonunuzdan bağlantı gönderin, uygulamaları açın ve akıllı prizleri yönetin.</string>
+    <string name="remote_page_title">TV kumandası</string>
+    <string name="remote_page_text_placeholder">TV\'ye yazılacak metin</string>
+    <string name="remote_page_type">Yaz</string>
+    <string name="remote_page_keys">Tuşla</string>
+    <string name="remote_page_error">TV\'ye ulaşılamadı. TV\'nin açık ve aynı Wi-Fi\'de olduğundan emin olun.</string>
+    <string name="remote_page_send_title">TV\'ye gönder</string>
+    <string name="remote_page_url_label">TV\'de açılacak bağlantı</string>
+    <string name="remote_page_send">Gönder</string>
+    <string name="remote_page_bad_url">http:// veya https:// ile başlayan geçerli bir bağlantı girin.</string>
+    <string name="remote_page_no_url_handler">TV\'de bu bağlantıyı açabilecek bir uygulama yok.</string>
+    <string name="remote_page_locked">PIN ile kilitli</string>
+    <string name="remote_page_app_unavailable">Bu uygulama kullanılamıyor.</string>
+    <string name="remote_page_no_relays">Akıllı priz veya röle bulunamadı.</string>
+    <string name="remote_page_relay_unavailable">Cihaz istenen duruma getirilemedi.</string>
 </resources>

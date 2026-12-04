@@ -1,6 +1,7 @@
 package dev.evim.tv
 
 import android.app.Application
+import android.content.Intent
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.StringRes
@@ -37,6 +38,7 @@ import dev.evim.tv.data.LauncherApp
 import dev.evim.tv.data.KeyTarget
 import dev.evim.tv.data.LauncherPrefs
 import dev.evim.tv.data.LocalAdb
+import dev.evim.tv.data.FILES_APP
 import dev.evim.tv.data.PinCheck
 import dev.evim.tv.data.PinLock
 import dev.evim.tv.data.RamInfo
@@ -183,6 +185,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     var homeConfigured by mutableStateOf(false)
         private set
     private var homeJob: Job? = null
+    private var homeVisible = false
+    private var remoteHomeUntil = 0L
 
     private var weatherJob: Job? = null
     private var searchJob: Job? = null
@@ -295,16 +299,21 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Ekran görünürken cihaz durumlarını düzenli yeniler; [stopHomeUpdates] ile durur. */
+    /** Ekran görünürken veya telefon durum sorarken cihaz durumlarını düzenli yeniler. */
     fun startHomeUpdates() {
         if (!BuildConfig.SMART_HOME) return
+        homeVisible = true
+        startHomePolling()
+    }
+
+    private fun startHomePolling() {
         homeJob?.cancel()
         homeJob = viewModelScope.launch {
             homeConfigured = homeIo {
                 runCatching { home.load() }
                 home.isConfigured
             }
-            while (isActive && home.isConfigured) {
+            while (isActive && homeConfigured && (homeVisible || remoteHomeActive())) {
                 homeDevices = present(homeIo { home.poll() })
                 delay(HOME_REFRESH_MS)
             }
@@ -312,18 +321,36 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun stopHomeUpdates() {
-        homeJob?.cancel()
+        homeVisible = false
+        if (!remoteHomeActive()) homeJob?.cancel()
+    }
+
+    private fun remoteHomeActive() = remoteEnabled && SystemClock.elapsedRealtime() < remoteHomeUntil
+
+    private fun remoteRelays(): List<HomeDevice.Relay> {
+        remoteHomeUntil = SystemClock.elapsedRealtime() + 2 * HOME_REFRESH_MS
+        if (homeJob?.isActive != true) startHomePolling()
+        return homeDevices.filterIsInstance<HomeDevice.Relay>()
     }
 
     fun toggleRelay(device: HomeDevice.Relay) = updateDevice { home.toggleRelay(device) }
 
+    private suspend fun setRemoteRelay(key: String, on: Boolean): HomeDevice.Relay? {
+        val device = homeDevices.filterIsInstance<HomeDevice.Relay>().firstOrNull { it.key == key } ?: return null
+        // Tuşun istediği durumu gönder; telefondaki liste arada eski kalmış olabilir.
+        return applyDeviceUpdate { home.toggleRelay(device.copy(on = !on)) } as? HomeDevice.Relay
+    }
+
     fun setPurifier(device: HomeDevice.Purifier, values: Map<String, String>) = updateDevice { home.setPurifier(device, values) }
 
     private fun updateDevice(action: () -> HomeDevice) {
-        viewModelScope.launch {
-            val updated = present(listOf(homeIo(action))).single()
-            homeDevices = homeDevices.map { if (it.key == updated.key) updated else it }
-        }
+        viewModelScope.launch { applyDeviceUpdate(action) }
+    }
+
+    private suspend fun applyDeviceUpdate(action: () -> HomeDevice): HomeDevice {
+        val updated = present(listOf(homeIo(action))).single()
+        homeDevices = homeDevices.map { if (it.key == updated.key) updated else it }
+        return updated
     }
 
     /** Cihazı widget sırasında [delta] kadar kaydırır (-1 yukarı, +1 aşağı). */
@@ -544,7 +571,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                     handled = request
                     // Kapı doluysa sunucu açılamaz; adres boş kalır.
                     if (request.enabled) synchronized(remotePrefsLock) {
-                        if (request === remoteRequest) remote = runCatching { PhoneRemote(getApplication(), prefs) }.getOrNull()
+                        if (request === remoteRequest) {
+                            remote = runCatching {
+                                PhoneRemote(getApplication(), prefs, { apps }, ::launchRemoteApp, ::remoteRelays, ::setRemoteRelay)
+                            }.getOrNull()
+                        }
                     }
                 }
                 if (request !== remoteRequest) {
@@ -755,6 +786,18 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun launch(app: LauncherApp) = repo.launch(app.packageName)
+
+    private fun launchRemoteApp(app: LauncherApp) {
+        if (app.packageName == FILES_APP) {
+            val context = getApplication<Application>()
+            context.startActivity(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(context.packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(MainActivity.EXTRA_OPEN, FILES_APP),
+            )
+        } else {
+            launch(app)
+        }
+    }
 
     fun openAppInfo(app: LauncherApp) = repo.openAppInfo(app.packageName)
 

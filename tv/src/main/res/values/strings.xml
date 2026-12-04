@@ -445,4 +445,20 @@
     <string name="app_uninstall_title">Uninstall %1$s?</string>
     <string name="app_uninstall_body">The app and its data will be removed from this TV.</string>
     <string name="app_uninstalled">App uninstalled.</string>
+    <string name="remote_features">Send links and open apps from your phone.</string>
+    <string name="remote_features_full">Send links, open apps and control smart plugs from your phone.</string>
+    <string name="remote_page_title">TV remote</string>
+    <string name="remote_page_text_placeholder">Text to type on the TV</string>
+    <string name="remote_page_type">Type</string>
+    <string name="remote_page_keys">Keys</string>
+    <string name="remote_page_error">Couldn\'t reach the TV. Make sure it is on and on the same Wi-Fi.</string>
+    <string name="remote_page_send_title">Send to TV</string>
+    <string name="remote_page_url_label">Link to open on the TV</string>
+    <string name="remote_page_send">Send</string>
+    <string name="remote_page_bad_url">Enter a valid link starting with http:// or https://.</string>
+    <string name="remote_page_no_url_handler">No app on the TV can open this link.</string>
+    <string name="remote_page_locked">PIN locked</string>
+    <string name="remote_page_app_unavailable">This app is unavailable.</string>
+    <string name="remote_page_no_relays">No smart plugs or relays found.</string>
+    <string name="remote_page_relay_unavailable">The device couldn\'t switch to the requested state.</string>
 </resources>
