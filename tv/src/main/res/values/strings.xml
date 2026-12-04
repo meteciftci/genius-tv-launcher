@@ -243,9 +243,14 @@
     <string name="wizard_done_body">You can run this again or undo what it changed from Genius settings. Add smart home devices from the Home chip at the top.</string>
     <string name="wizard_done_no_adb">Without the debugging connection the other steps were skipped. You can run the wizard again from Genius settings.</string>
     <string name="settings_about">About</string>
-    <string name="power_title">Restart</string>
+    <string name="power_title">Power</string>
     <string name="power_body">Restart the box? Open apps close and the box starts again within a minute.</string>
     <string name="power_restart">Restart</string>
+    <string name="power_sleep_now">Sleep now</string>
+    <string name="power_sleep_timer">Sleep timer</string>
+    <string name="power_timer_minutes">%1$d min</string>
+    <string name="power_timer_cancel">Cancel timer</string>
+    <string name="power_back">Back</string>
     <string name="settings_uninstall">Uninstall and restore</string>
     <string name="home_to_genius_title">Make Genius TV Launcher the home screen?</string>
     <string name="home_to_genius_body">Google TV\'s home screen and its setup app are turned off, not removed. The screensaver stays.</string>

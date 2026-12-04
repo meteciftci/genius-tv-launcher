@@ -73,7 +73,7 @@ fun TopBar(
     onGeniusSettings: () -> Unit,
     onPhoneRemote: () -> Unit,
     onCleanup: () -> Unit,
-    onRestart: () -> Unit,
+    onPower: () -> Unit,
     firstActionModifier: Modifier = Modifier,
 ) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -92,6 +92,13 @@ fun TopBar(
         SimpleDateFormat(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm", locale)
     }
     val dateFormat = remember(locale) { SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), locale) }
+    val timerEnd = vm.sleepTimerEndMillis
+    val timerMinutes = if (timerEnd == 0L) {
+        null
+    } else {
+        val remaining = (timerEnd - System.currentTimeMillis()).coerceAtLeast(0L)
+        (remaining + 59_999L) / 60_000L
+    }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Chip {
@@ -109,7 +116,8 @@ fun TopBar(
             onGeniusSettings = onGeniusSettings,
             onPhoneRemote = onPhoneRemote,
             onCleanup = onCleanup,
-            onRestart = onRestart,
+            onPower = onPower,
+            timerMinutes = timerMinutes,
             wifiModifier = if (BuildConfig.SMART_HOME) Modifier else firstActionModifier,
         )
         Spacer(Modifier.width(8.dp))
@@ -157,7 +165,8 @@ private fun ShortcutsChip(
     onGeniusSettings: () -> Unit,
     onPhoneRemote: () -> Unit,
     onCleanup: () -> Unit,
-    onRestart: () -> Unit,
+    onPower: () -> Unit,
+    timerMinutes: Long?,
     wifiModifier: Modifier,
 ) {
     val status = vm.status
@@ -182,16 +191,27 @@ private fun ShortcutsChip(
             IconButton(Icons.Rounded.Settings, stringResource(R.string.shortcut_settings)) { vm.openSettings(Settings.ACTION_SETTINGS) }
             IconButton(Icons.Rounded.PhoneAndroid, stringResource(R.string.remote_title), onClick = onPhoneRemote)
             IconButton(Icons.Rounded.Tune, stringResource(R.string.settings_title), onClick = onGeniusSettings)
-            IconButton(Icons.Rounded.RestartAlt, stringResource(R.string.power_title), onClick = onRestart)
+            IconButton(
+                Icons.Rounded.RestartAlt,
+                stringResource(R.string.power_title),
+                label = timerMinutes?.let { "☾ ${stringResource(R.string.power_timer_minutes, it)}" },
+                onClick = onPower,
+            )
         }
     }
 }
 
 @Composable
-private fun IconButton(icon: ImageVector, description: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun IconButton(
+    icon: ImageVector,
+    description: String,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    onClick: () -> Unit,
+) {
     Surface(
         onClick = onClick,
-        modifier = modifier.size(26.dp),
+        modifier = if (label == null) modifier.size(26.dp) else modifier.height(26.dp),
         shape = ClickableSurfaceDefaults.shape(CircleShape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
         colors = ClickableSurfaceDefaults.colors(
@@ -201,8 +221,13 @@ private fun IconButton(icon: ImageVector, description: String, modifier: Modifie
             focusedContentColor = Color(0xFF111111),
         ),
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = description, modifier = Modifier.size(15.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = description, modifier = Modifier.size(15.dp))
+            }
+            if (label != null) {
+                Text(label, fontSize = 11.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(end = 6.dp))
+            }
         }
     }
 }

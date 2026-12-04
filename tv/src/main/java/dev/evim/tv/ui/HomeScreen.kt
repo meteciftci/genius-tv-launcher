@@ -89,7 +89,7 @@ fun HomeScreen(vm: LauncherViewModel) {
     var showWizard by remember { mutableStateOf(false) }
     var showFiles by remember { mutableStateOf(false) }
     var showCleanup by remember { mutableStateOf(false) }
-    var showRestart by remember { mutableStateOf(false) }
+    var showPower by remember { mutableStateOf(false) }
     var showPhoneRemote by remember { mutableStateOf(false) }
     // PIN doğru girilince yapılacak iş; PIN yoksa önce oluşturulup sonra yapılacak iş
     var afterPin by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -136,7 +136,7 @@ fun HomeScreen(vm: LauncherViewModel) {
         showWizard = false
         showFiles = false
         showCleanup = false
-        showRestart = false
+        showPower = false
         showPhoneRemote = false
         afterPin = null
         afterNewPin = null
@@ -183,7 +183,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                 onCleanup = {
                     if (FILES_APP in vm.lockedApps) withPin { showCleanup = true } else showCleanup = true
                 },
-                onRestart = { showRestart = true },
+                onPower = { showPower = true },
                 firstActionModifier = Modifier
                     .focusRequester(firstTopAction)
                     .focusProperties { start = weatherFocus },
@@ -300,8 +300,8 @@ fun HomeScreen(vm: LauncherViewModel) {
             )
         }
         if (showPhoneRemote) PhoneRemoteDialog(vm = vm, onDismiss = { showPhoneRemote = false })
-        if (showRestart) {
-            RestartDialog(vm = vm, onDismiss = { showRestart = false })
+        if (showPower) {
+            PowerDialog(vm = vm, onDismiss = { showPower = false })
         }
         afterPin?.let { action ->
             PinDialog(

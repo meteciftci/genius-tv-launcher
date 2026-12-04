@@ -229,9 +229,14 @@
     <string name="wizard_done_body">Sihirbazı yeniden çalıştırabilir ya da yaptıklarını Genius ayarlarından geri alabilirsiniz. Akıllı ev cihazlarını üstteki Evim kutusundan ekleyin.</string>
     <string name="wizard_done_no_adb">Hata ayıklama bağlantısı olmadan diğer adımlar atlandı. Sihirbazı Genius ayarlarından yeniden çalıştırabilirsiniz.</string>
     <string name="settings_about">Hakkında</string>
-    <string name="power_title">Yeniden başlat</string>
+    <string name="power_title">Güç</string>
     <string name="power_body">Kutu yeniden başlatılsın mı? Açık uygulamalar kapanır, kutu bir dakika içinde yeniden açılır.</string>
     <string name="power_restart">Yeniden başlat</string>
+    <string name="power_sleep_now">Şimdi uyut</string>
+    <string name="power_sleep_timer">Uyku zamanlayıcısı</string>
+    <string name="power_timer_minutes">%1$d dk</string>
+    <string name="power_timer_cancel">Zamanlayıcıyı iptal et</string>
+    <string name="power_back">Geri</string>
     <string name="settings_uninstall">Kaldır ve eski hâline dön</string>
     <string name="home_to_genius_title">Genius TV Launcher ana ekran olsun mu?</string>
     <string name="home_to_genius_body">Google TV ana ekranı ve kurulum sihirbazı kapatılır, kaldırılmaz. Ekran koruyucu yerinde kalır.</string>

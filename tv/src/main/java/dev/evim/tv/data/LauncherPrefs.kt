@@ -1,6 +1,7 @@
 package dev.evim.tv.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.core.content.edit
 
 /** Kullanıcının sıralama, gizleme ve renk tercihleri. Cihazda saklanır. */
@@ -34,6 +35,23 @@ class LauncherPrefs(context: Context) {
     var ignoredUpdate: String?
         get() = sp.getString(KEY_IGNORED_UPDATE, null)
         set(value) = sp.edit { putString(KEY_IGNORED_UPDATE, value) }
+
+    /** Uyku zamanlayıcısının bitişi; 0 ise zamanlayıcı yok. */
+    var sleepTimerEndMillis: Long
+        get() = sp.getLong(KEY_SLEEP_TIMER_END, 0L)
+        set(value) {
+            val edit = sp.edit()
+            if (value == 0L) edit.remove(KEY_SLEEP_TIMER_END) else edit.putLong(KEY_SLEEP_TIMER_END, value)
+            check(edit.commit())
+        }
+
+    fun observeSleepTimer(onChanged: (Long) -> Unit): AutoCloseable {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_SLEEP_TIMER_END) onChanged(sleepTimerEndMillis)
+        }
+        sp.registerOnSharedPreferenceChangeListener(listener)
+        return AutoCloseable { sp.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
 
     /** Telefondan kumanda sunucusu açık mı; varsayılan kapalı. */
     var remoteEnabled: Boolean
@@ -112,6 +130,7 @@ class LauncherPrefs(context: Context) {
         const val KEY_REMOTE_TOKEN = "remote_token"
         const val KEY_REMOTE_PORT = "remote_port"
         const val KEY_IGNORED_UPDATE = "ignored_update"
+        const val KEY_SLEEP_TIMER_END = "sleep_timer_end"
         const val KEY_DEVICE_ORDER = "device_order"
         const val KEY_TUYA_USER_CODE = "tuya_user_code"
         const val KEY_SETUP_SHOWN = "setup_shown"

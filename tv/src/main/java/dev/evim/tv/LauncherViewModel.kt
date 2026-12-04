@@ -2,9 +2,11 @@ package dev.evim.tv
 
 import android.app.Application
 import android.os.SystemClock
+import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
@@ -35,6 +37,7 @@ import dev.evim.tv.data.PinLock
 import dev.evim.tv.data.RamInfo
 import dev.evim.tv.data.PhoneRemote
 import dev.evim.tv.data.RemoteKeys
+import dev.evim.tv.data.SleepTimer
 import dev.evim.tv.data.SystemStatus
 import dev.evim.tv.data.Weather
 import dev.evim.tv.data.WeatherClient
@@ -69,6 +72,10 @@ class RamMessage(@StringRes val text: Int, vararg val args: Any)
 class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = AppRepository(app)
     private val prefs = LauncherPrefs(app)
+    private val sleepTimer = SleepTimer(app, prefs)
+    var sleepTimerEndMillis by mutableLongStateOf(prefs.sleepTimerEndMillis)
+        private set
+    private val sleepTimerObserver = prefs.observeSleepTimer { sleepTimerEndMillis = it }
     // Lite sürümde akıllı ev nesneleri hiç oluşturulmaz
     private val home by lazy { SmartHome(app) }
     private val homeSwitch = HomeSwitch(app)
@@ -170,6 +177,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private var searchJob: Job? = null
 
     init {
+        runCatching { sleepTimer.restoreOnStart() }
+            .onFailure { Log.w("SleepTimer", "Uyku zamanlayıcısı geri getirilemedi", it) }
         startWeatherUpdates()
         viewModelScope.launch(Dispatchers.IO) {
             while (true) {
@@ -567,6 +576,24 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { repo.restart() } }.onFailure { onError(errorText(it)) }
         }
+    }
+
+    fun sleepNow(onDone: (Int?) -> Unit) {
+        viewModelScope.launch {
+            val error = runCatching { withContext(Dispatchers.IO) { sleepTimer.sleepNow() } }.exceptionOrNull()
+            onDone(error?.let(::errorText))
+        }
+    }
+
+    fun scheduleSleepTimer(minutes: Int): Int? =
+        runCatching { sleepTimer.schedule(minutes) }.exceptionOrNull()?.let(::errorText)
+
+    fun cancelSleepTimer(): Int? =
+        runCatching { sleepTimer.cancel() }.exceptionOrNull()?.let(::errorText)
+
+    override fun onCleared() {
+        sleepTimerObserver.close()
+        super.onCleared()
     }
 
     fun finishSetup() {
