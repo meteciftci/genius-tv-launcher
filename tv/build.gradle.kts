@@ -16,9 +16,9 @@ android {
         applicationId = "com.meteciftci.geniustvlauncher"
         minSdk = 26
         targetSdk = 34
-        versionCode = 15
+        versionCode = 16
         // Güncelleme yöneticisini denemek için eski bir sürüm gibi derlenebilir: -PversionName=0.0.9
-        versionName = providers.gradleProperty("versionName").getOrElse("2026.12.0")
+        versionName = providers.gradleProperty("versionName").getOrElse("2026.12.1")
 
         // Tuya QR girişinin istemci kimliği koda değil git'e girmeyen local.properties'e yazılır
         val local = Properties().apply {
