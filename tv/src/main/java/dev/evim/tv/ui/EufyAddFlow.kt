@@ -17,6 +17,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import dev.evim.tv.LauncherViewModel
 import dev.evim.tv.R
 import dev.evim.tv.data.home.EufyCamera
+import dev.evim.tv.homeEditMessage
 import kotlinx.coroutines.launch
 
 private sealed interface CameraStep {
@@ -45,12 +46,16 @@ internal fun EufyAddFlow(vm: LauncherViewModel, focus: FocusRequester, onDone: (
     fun add(user: String, password: String, ip: String?) {
         step = CameraStep.Checking
         scope.launch {
-            step = when (vm.addCamera(defaultName, ip, user, password)) {
-                EufyCamera.Check.OK -> return@launch onDone()
-                EufyCamera.Check.WRONG_LOGIN -> CameraStep.Failed(R.string.camera_wrong_login)
-                EufyCamera.Check.NO_STREAM -> CameraStep.Failed(R.string.camera_no_stream)
-                // Kendiliğinden bulunamadıysa adres sorulur; yazılan adreste de yoksa hata
-                EufyCamera.Check.UNREACHABLE -> if (ip == null) CameraStep.Ip(user, password) else CameraStep.Failed(R.string.camera_unreachable)
+            step = try {
+                when (vm.addCamera(defaultName, ip, user, password)) {
+                    EufyCamera.Check.OK -> return@launch onDone()
+                    EufyCamera.Check.WRONG_LOGIN -> CameraStep.Failed(R.string.camera_wrong_login)
+                    EufyCamera.Check.NO_STREAM -> CameraStep.Failed(R.string.camera_no_stream)
+                    // Kendiliğinden bulunamadıysa adres sorulur; yazılan adreste de yoksa hata
+                    EufyCamera.Check.UNREACHABLE -> if (ip == null) CameraStep.Ip(user, password) else CameraStep.Failed(R.string.camera_unreachable)
+                }
+            } catch (error: Exception) {
+                CameraStep.Failed(error.homeEditMessage())
             }
         }
     }

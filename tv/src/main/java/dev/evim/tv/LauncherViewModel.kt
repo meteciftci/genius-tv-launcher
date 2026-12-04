@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.os.SystemClock
 import android.util.Log
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -21,6 +22,7 @@ import dev.evim.tv.data.AppUpdate
 import dev.evim.tv.data.Backup
 import dev.evim.tv.data.BackupSnapshot
 import dev.evim.tv.data.CacheClearUnsupportedException
+import dev.evim.tv.data.CredentialsUnavailableException
 import dev.evim.tv.data.UpdateException
 import dev.evim.tv.data.Updater
 import dev.evim.tv.data.City
@@ -62,6 +64,7 @@ import dev.evim.tv.data.home.TuyaCloud
 import dev.evim.tv.data.home.TuyaDiscovery
 import dev.evim.tv.data.home.TuyaLanDevice
 import dev.evim.tv.data.home.TuyaSession
+import dev.evim.tv.data.home.isHomeConfigFailure
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import dev.evim.tv.data.home.withName
@@ -75,6 +78,14 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.SocketTimeoutException
+
+@StringRes
+internal fun Exception.homeEditMessage(): Int = when {
+    this is CredentialsUnavailableException && reason == CredentialsUnavailableException.Reason.PERMANENT ->
+        R.string.home_credentials_lost
+    isHomeConfigFailure() -> R.string.action_failed
+    else -> throw this
+}
 
 /** Dil değişince de doğru görünsün diye metin değil kaynak kimliği tutulur. */
 class RamMessage(@StringRes val text: Int, vararg val args: Any)
@@ -320,9 +331,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 home.isConfigured
             }
             homeCredentialsLost = home.credentialsLost
-            if (homeCredentialsLost) homeDevices = emptyList()
+            if (!homeConfigured) homeDevices = emptyList()
             while (isActive && homeConfigured && (homeVisible || remoteHomeActive())) {
                 homeDevices = present(homeIo { home.poll() })
+                homeCredentialsLost = home.credentialsLost
                 delay(HOME_REFRESH_MS)
             }
         }
@@ -372,13 +384,19 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         homeDevices = present(homeDevices)
     }
 
-    fun removeDevice(device: HomeDevice) {
+    fun removeDevice(device: HomeDevice, onDone: () -> Unit) {
         viewModelScope.launch {
-            homeIo { home.remove(device.key) }
+            try {
+                editHome { home.remove(device.key) }
+            } catch (error: Exception) {
+                Toast.makeText(getApplication<Application>(), error.homeEditMessage(), Toast.LENGTH_SHORT).show()
+                return@launch
+            }
             prefs.forgetDevice(device.key)
             homeDevices = homeDevices.filter { it.key != device.key }
             homeConfigured = home.isConfigured
             homeCredentialsLost = home.credentialsLost
+            onDone()
         }
     }
 
@@ -416,7 +434,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val tuyaAddedIds: Set<String> get() = home.tuyaIds
 
     suspend fun addTuya(devices: List<TuyaAccountDevice>, lan: Map<String, TuyaLanDevice>) {
-        homeIo { home.addTuya(devices, lan) }
+        editHome { home.addTuya(devices, lan) }
         homeConfigured = home.isConfigured
         homeCredentialsLost = home.credentialsLost
         startHomeUpdates()
@@ -455,7 +473,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             val camera = EufyCamera(address, user, password)
             val check = camera.check()
             if (check == EufyCamera.Check.OK) {
-                homeIo { home.addCamera(name, camera, user, password, did) }
+                editHome { home.addCamera(name, camera, user, password, did) }
                 withContext(Dispatchers.Main) {
                     homeConfigured = home.isConfigured
                     homeCredentialsLost = home.credentialsLost
@@ -480,7 +498,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     suspend fun addDyson(devices: List<DysonAccountDevice>, ips: Map<String, String>) {
-        homeIo { home.addDyson(devices, ips) }
+        editHome { home.addDyson(devices, ips) }
         homeConfigured = home.isConfigured
         homeCredentialsLost = home.credentialsLost
         startHomeUpdates()
@@ -506,6 +524,17 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun <T> homeIo(block: () -> T): T = SmartHome.withLock(block)
+
+    private suspend fun editHome(block: () -> Unit) {
+        try {
+            homeIo(block)
+        } catch (error: Exception) {
+            if (error.isHomeConfigFailure()) {
+                withContext(Dispatchers.Main) { homeCredentialsLost = home.credentialsLost }
+            }
+            throw error
+        }
+    }
 
     internal suspend fun saveBackup(location: Backup.Location, includeHome: Boolean, code: String?) =
         homeIo { backup.save(location, appVersion, includeHome, code) }

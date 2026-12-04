@@ -45,6 +45,7 @@ import dev.evim.tv.R
 import dev.evim.tv.data.home.TuyaAccountDevice
 import dev.evim.tv.data.home.TuyaKind
 import dev.evim.tv.data.home.TuyaLanDevice
+import dev.evim.tv.homeEditMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -140,6 +141,7 @@ private fun SelectDevices(vm: LauncherViewModel, select: TuyaStep.Select, focus:
     val added = remember { vm.tuyaAddedIds }
     var checked by remember { mutableStateOf(select.devices.filter { it.id in select.lan || it.id in added }.map { it.id }.toSet()) }
     var saving by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
 
     if (select.devices.isEmpty()) {
@@ -168,15 +170,23 @@ private fun SelectDevices(vm: LauncherViewModel, select: TuyaStep.Select, focus:
     }
     PanelActions {
         PillButton(stringResource(R.string.tuya_add_selected, checked.size), primary = true) {
-        if (saving || checked.isEmpty()) return@PillButton
-        saving = true
-        scope.launch {
-            vm.addTuya(select.devices.filter { it.id in checked }, select.lan)
-            onDone()
-        }
+            if (saving || checked.isEmpty()) return@PillButton
+            saving = true
+            saveError = null
+            scope.launch {
+                try {
+                    vm.addTuya(select.devices.filter { it.id in checked }, select.lan)
+                    onDone()
+                } catch (error: Exception) {
+                    saveError = error.homeEditMessage()
+                } finally {
+                    saving = false
+                }
+            }
         }
     }
     if (saving) PanelNote(stringResource(R.string.working), EvimColors.Accent)
+    saveError?.let { PanelNote(stringResource(it), EvimColors.Danger) }
 }
 
 private val TuyaKind.label: Int

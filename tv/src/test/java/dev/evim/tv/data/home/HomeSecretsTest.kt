@@ -119,6 +119,15 @@ class HomeSecretsTest {
     }
 
     @Test
+    fun sealPreservesCredentialsForAnExistingEmptyDeviceId() {
+        val plain = samplePlain()
+        plain.getJSONArray("tuya").getJSONObject(0).put("id", "")
+        val cipher = SoftwareCipher()
+
+        assertJsonEquals(plain, HomeSecrets.open(HomeSecrets.seal(plain, cipher), cipher))
+    }
+
+    @Test
     fun hasPlaintextSecretsDetectsLegacyAndSealed() {
         val cipher = SoftwareCipher()
         val plain = samplePlain()
@@ -210,6 +219,30 @@ class HomeSecretsTest {
         assertFalse(stripped.has("secrets"))
         assertFalse(stripped.has("secrets_version"))
         assertEquals("meta", stripped.getString("note"))
+    }
+
+    @Test
+    fun sideCopyStripsEveryPlaintextFieldAndPreservesMetadataAndCiphertext() {
+        val original = samplePlain().put("note", "meta")
+        val sealed = HomeSecrets.seal(original, SoftwareCipher())
+        val mixed = JSONObject(original.toString())
+            .put("secrets", sealed.getString("secrets"))
+            .put("secrets_version", sealed.getInt("secrets_version"))
+
+        val stripped = HomeSecrets.stripPlaintextSecrets(mixed)
+
+        assertFalse(HomeSecrets.hasPlaintextSecrets(stripped))
+        assertJsonEquals(sealed, stripped)
+        assertTrue(HomeSecrets.hasPlaintextSecrets(mixed))
+    }
+
+    @Test
+    fun sideCopyAlsoStripsCredentialsFromMalformedDeviceSections() {
+        val malformed = JSONObject("""{"tuya":{"id":"relay","local_key":"secret"},"eufy":[[{"id":"camera","user":"u","password":"p"}]]}""")
+
+        val stripped = HomeSecrets.stripPlaintextSecrets(malformed)
+
+        assertJsonEquals(JSONObject("""{"tuya":{"id":"relay"},"eufy":[[{"id":"camera"}]]}"""), stripped)
     }
 
     private fun assertJsonEquals(expected: JSONObject, actual: JSONObject) {

@@ -2,6 +2,7 @@ package dev.evim.tv.data.home
 
 import dev.evim.tv.data.CredentialsUnavailableException
 import dev.evim.tv.data.SecretCipher
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.util.Base64
@@ -23,6 +24,8 @@ object HomeSecrets {
         Spec("eufy", "id", listOf("user", "password")),
     )
 
+    internal fun hasSealedSecrets(json: JSONObject): Boolean = json.has(KEY_SECRETS)
+
     /** Herhangi bir cihaz kaydında hâlâ düz metin kimlik alanı varsa true. */
     fun hasPlaintextSecrets(json: JSONObject): Boolean = SPECS.any { spec ->
         val array = json.optJSONArray(spec.section) ?: return@any false
@@ -33,7 +36,9 @@ object HomeSecrets {
     }
 
     /** Cihazlardaki gizli alanları ayırıp şifreli [KEY_SECRETS] alanına koyar; girdiyi değiştirmez. */
-    fun seal(plain: JSONObject, cipher: SecretCipher): JSONObject {
+    fun seal(plain: JSONObject, cipher: SecretCipher): JSONObject = seal(plain, cipher::encrypt)
+
+    internal fun seal(plain: JSONObject, encrypt: (ByteArray) -> ByteArray): JSONObject {
         val copy = JSONObject(plain.toString())
         copy.remove(KEY_SECRETS)
         copy.remove(KEY_VERSION)
@@ -44,7 +49,7 @@ object HomeSecrets {
             val sectionSecrets = JSONObject()
             for (i in 0 until array.length()) {
                 val entry = array.optJSONObject(i) ?: continue
-                val id = entry.optString(spec.idField)
+                val id = entry.opt(spec.idField) as? String
                 val entrySecrets = JSONObject()
                 for (field in spec.secretFields) {
                     if (entry.has(field)) {
@@ -54,7 +59,7 @@ object HomeSecrets {
                         }
                     }
                 }
-                if (entrySecrets.length() > 0 && id.isNotEmpty()) {
+                if (entrySecrets.length() > 0 && id != null) {
                     sectionSecrets.put(id, entrySecrets)
                 }
             }
@@ -64,16 +69,23 @@ object HomeSecrets {
         }
 
         if (secretsRoot.length() > 0) {
-            val plainBytes = secretsRoot.toString().toByteArray(Charsets.UTF_8)
-            val sealedBytes = try {
-                cipher.encrypt(plainBytes)
-            } finally {
-                plainBytes.fill(0)
-            }
             copy.put(KEY_VERSION, SECRETS_VERSION)
-            copy.put(KEY_SECRETS, Base64.getEncoder().encodeToString(sealedBytes))
+            copy.put(KEY_SECRETS, sealText(secretsRoot.toString(), encrypt))
         }
         return copy
+    }
+
+    /** Geçersiz JSON alan alan temizlenemediğinde özgün metni şifreli olarak saklar. */
+    internal fun sealUnreadableCopy(text: String, encrypt: (ByteArray) -> ByteArray): JSONObject =
+        JSONObject().put("sealed_original", sealText(text, encrypt))
+
+    private fun sealText(text: String, encrypt: (ByteArray) -> ByteArray): String {
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        return try {
+            Base64.getEncoder().encodeToString(encrypt(bytes))
+        } finally {
+            bytes.fill(0)
+        }
     }
 
     /**
@@ -121,6 +133,23 @@ object HomeSecrets {
             }
         }
         return copy
+    }
+
+    /** Kenara alınan kopyada cihaz üst verisini ve varsa şifreli alanı korur. */
+    fun stripPlaintextSecrets(stored: JSONObject): JSONObject {
+        val copy = JSONObject(stored.toString())
+        for (spec in SPECS) stripFields(copy.opt(spec.section), spec.secretFields)
+        return copy
+    }
+
+    private fun stripFields(value: Any?, fields: List<String>) {
+        when (value) {
+            is JSONObject -> {
+                fields.forEach(value::remove)
+                for (key in value.keys()) stripFields(value.opt(key), fields)
+            }
+            is JSONArray -> for (i in 0 until value.length()) stripFields(value.opt(i), fields)
+        }
     }
 
     /** Anahtar kurtarılamadığında üst veriyi koruyup cihaz listelerini ve kilitli alanı temizler. */

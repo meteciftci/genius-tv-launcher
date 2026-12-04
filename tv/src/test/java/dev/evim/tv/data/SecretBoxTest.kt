@@ -55,9 +55,10 @@ class SecretBoxTest {
     fun wrongKeyThrows() {
         val sealed = SealedFormat.seal("gizli-veri".toByteArray(Charsets.UTF_8), newKey())
 
-        assertThrows(CredentialsUnavailableException::class.java) {
+        val error = assertThrows(CredentialsUnavailableException::class.java) {
             SealedFormat.open(sealed, newKey())
         }
+        assertEquals(CredentialsUnavailableException.Reason.PERMANENT, error.reason)
     }
 
     @Test

@@ -164,8 +164,9 @@ fun SmartHomeDialog(vm: LauncherViewModel, startAtAdd: Boolean, onDismiss: () ->
                     PanelActions {
                         PillButton(stringResource(R.string.cancel), Modifier.focusRequester(first), onClick = ::back)
                         PillButton(stringResource(R.string.remove_confirm), danger = true) {
-                            vm.removeDevice(device)
-                            step = if (vm.homeDevices.size <= 1) HomeStep.Add else HomeStep.List
+                            vm.removeDevice(device) {
+                                if (step == current) step = if (vm.homeDevices.isEmpty()) HomeStep.Add else HomeStep.List
+                            }
                         }
                     }
                 }
