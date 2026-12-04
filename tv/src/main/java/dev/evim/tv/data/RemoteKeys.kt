@@ -8,12 +8,16 @@ import android.provider.Settings
 import android.view.KeyEvent
 import androidx.annotation.StringRes
 import androidx.core.content.edit
+import dev.evim.tv.BuildConfig
 import dev.evim.tv.R
 
-/** Kumandada bir tuşa atanan iş: ana ekran ya da bir uygulama. */
+/** Kumandada bir tuşa atanan iş. Cihazlar adları yerine kalıcı kimlikleriyle tutulur. */
 sealed interface KeyTarget {
     data object Home : KeyTarget
     data class App(val packageName: String) : KeyTarget
+    data class ToggleDevice(val deviceKey: String) : KeyTarget
+    data class Camera(val deviceKey: String) : KeyTarget
+    data object Sleep : KeyTarget
 }
 
 /**
@@ -36,15 +40,15 @@ class RemoteKeys(private val context: Context) {
     val mappings: Map<Int, KeyTarget>
         get() = sp.all.mapNotNull { (key, value) ->
             val code = key.toIntOrNull() ?: return@mapNotNull null
-            code to (if (value == HOME) KeyTarget.Home else KeyTarget.App(value as? String ?: return@mapNotNull null))
+            val target = decode(value as? String ?: return@mapNotNull null) ?: return@mapNotNull null
+            if (!BuildConfig.SMART_HOME && (target is KeyTarget.ToggleDevice || target is KeyTarget.Camera)) {
+                return@mapNotNull null
+            }
+            code to target
         }.toMap()
 
     fun set(code: Int, target: KeyTarget?) = sp.edit {
-        when (target) {
-            null -> remove(code.toString())
-            KeyTarget.Home -> putString(code.toString(), HOME)
-            is KeyTarget.App -> putString(code.toString(), target.packageName)
-        }
+        if (target == null) remove(code.toString()) else putString(code.toString(), encode(target))
     }
 
     private val component get() = ComponentName(context, RemoteKeyService::class.java).flattenToString()
@@ -70,6 +74,27 @@ class RemoteKeys(private val context: Context) {
     companion object {
         const val PREFS = "remote_keys"
         private const val HOME = "home"
+        // Önekler eski paket adlarından ve Dosyalar'ın özel kimliğinden ayrıdır.
+        private const val TOGGLE_DEVICE = "device:"
+        private const val CAMERA = "camera:"
+        private const val SLEEP = "action:sleep"
+
+        internal fun encode(target: KeyTarget): String = when (target) {
+            KeyTarget.Home -> HOME
+            is KeyTarget.App -> target.packageName
+            is KeyTarget.ToggleDevice -> TOGGLE_DEVICE + target.deviceKey
+            is KeyTarget.Camera -> CAMERA + target.deviceKey
+            KeyTarget.Sleep -> SLEEP
+        }
+
+        internal fun decode(value: String): KeyTarget? = when {
+            value == HOME -> KeyTarget.Home
+            value == SLEEP -> KeyTarget.Sleep
+            value.startsWith(TOGGLE_DEVICE) -> value.removePrefix(TOGGLE_DEVICE).takeIf { it.isNotBlank() }?.let { KeyTarget.ToggleDevice(it) }
+            value.startsWith(CAMERA) -> value.removePrefix(CAMERA).takeIf { it.isNotBlank() }?.let { KeyTarget.Camera(it) }
+            value.isBlank() -> null
+            else -> KeyTarget.App(value)
+        }
 
         /** Öğrenilirken başka işe atanamayan tuşlar: yön, OK, geri, Home, ses ve güç. */
         val RESERVED = setOf(

@@ -446,4 +446,9 @@
     <string name="remote_page_app_unavailable">Bu uygulama kullanılamıyor.</string>
     <string name="remote_page_no_relays">Akıllı priz veya röle bulunamadı.</string>
     <string name="remote_page_relay_unavailable">Cihaz istenen duruma getirilemedi.</string>
+    <string name="keys_group_actions">İşlemler</string>
+    <string name="keys_group_cameras">Kameralar</string>
+    <string name="keys_toggle_power">Aç / kapat</string>
+    <string name="keys_device_unavailable">Atanan cihaz kullanılamıyor.</string>
+    <string name="keys_device_result">%1$s: %2$s</string>
 </resources>

@@ -48,6 +48,7 @@ import dev.evim.tv.data.SleepTimer
 import dev.evim.tv.data.SystemStatus
 import dev.evim.tv.data.Weather
 import dev.evim.tv.data.WeatherClient
+import dev.evim.tv.data.home.CameraFeed
 import dev.evim.tv.data.home.HomeDevice
 import dev.evim.tv.data.home.SmartHome
 import dev.evim.tv.data.home.DysonAccountDevice
@@ -72,8 +73,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.net.SocketTimeoutException
 
@@ -89,7 +88,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         private set
     private val sleepTimerObserver = prefs.observeSleepTimer { sleepTimerEndMillis = it }
     // Lite sürümde akıllı ev nesneleri hiç oluşturulmaz
-    private val home by lazy { SmartHome(app) }
+    private val home by lazy { SmartHome.shared(app) }
     private val homeSwitch = HomeSwitch(app)
     private val legacy = LegacyApp(app)
 
@@ -117,8 +116,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val tuyaCloud by lazy { TuyaCloud(BuildConfig.TUYA_CLIENT_ID, BuildConfig.TUYA_SCHEMA) }
     private val tuyaDiscovery by lazy { TuyaDiscovery(app) }
     private val dysonDiscovery by lazy { DysonDiscovery(app) }
-    // Tuya cihazları aynı anda tek yerel bağlantı kabul edebiliyor; sorgu ve komutlar sırayla gider
-    private val homeLock = Mutex()
     private var installed: List<LauncherApp> = emptyList()
     private var refreshAppsJob: Job? = null
 
@@ -462,6 +459,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cameraIp(device: HomeDevice.Camera): String? = home.cameraIp(device.key)
 
+    /** Canlı yayın için cihaz listesinin ağ yoklamasını beklemeye gerek yok. */
+    internal suspend fun cameraShortcut(key: String): CameraFeed? {
+        val feed = home.cameraFeed(key) ?: SmartHome.withConfig(getApplication()) { cameraFeed(key) } ?: return null
+        return prefs.deviceName(key)?.let { feed.copy(name = it) } ?: feed
+    }
+
     suspend fun addDyson(devices: List<DysonAccountDevice>, ips: Map<String, String>) {
         homeIo { home.addDyson(devices, ips) }
         homeConfigured = home.isConfigured
@@ -487,7 +490,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             .map { device -> prefs.deviceName(device.key)?.let(device::withName) ?: device }
     }
 
-    private suspend fun <T> homeIo(block: () -> T): T = withContext(Dispatchers.IO) { homeLock.withLock { block() } }
+    private suspend fun <T> homeIo(block: () -> T): T = SmartHome.withLock(block)
 
     internal suspend fun saveBackup(location: Backup.Location, includeHome: Boolean, code: String?) =
         homeIo { backup.save(location, appVersion, includeHome, code) }

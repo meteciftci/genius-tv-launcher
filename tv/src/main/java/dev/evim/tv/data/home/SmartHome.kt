@@ -3,6 +3,10 @@ package dev.evim.tv.data.home
 import android.content.Context
 import androidx.compose.runtime.Immutable
 import dev.evim.tv.data.writeBackupAtomically
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -34,6 +38,8 @@ fun HomeDevice.withName(name: String): HomeDevice = when (this) {
     is HomeDevice.Camera -> copy(name = name)
 }
 
+internal data class CameraFeed(val name: String, val url: String, val ip: String)
+
 /**
  * Cihaz anahtarlarını uygulamanın özel klasöründeki home.json'dan okur ve cihazlarla yerel ağda konuşur.
  * Anahtarlar kaynak kodda değil: akıllı ev panelinden hesapla eklenirken yazılır.
@@ -43,7 +49,7 @@ class SmartHome(private val context: Context) {
     private val lastGood = File(context.filesDir, "home.json.good")
     private var tuya: Map<String, TuyaEntry> = emptyMap()
     private var dyson: Map<String, DysonEntry> = emptyMap()
-    private var cameras: Map<String, CameraEntry> = emptyMap()
+    @Volatile private var cameras: Map<String, CameraEntry> = emptyMap()
     private val discovery = TuyaDiscovery(context)
     private val dysonDiscovery = DysonDiscovery(context)
     private var lastScan = 0L
@@ -181,6 +187,12 @@ class SmartHome(private val context: Context) {
 
     fun cameraIp(key: String): String? = cameras[key]?.camera?.ip
 
+    internal fun hasCamera(key: String): Boolean = key in cameras
+
+    internal fun cameraFeed(key: String): CameraFeed? = cameras[key]?.let { entry ->
+        CameraFeed(entry.name, entry.camera.streamUrl, entry.camera.ip)
+    }
+
     /** Hangi Tuya cihazlarının eklendiği; yeniden bağlanırken seçili gelirler. */
     val tuyaIds: Set<String> get() = tuya.keys
 
@@ -278,18 +290,39 @@ class SmartHome(private val context: Context) {
         return changed
     }
 
-    fun toggleRelay(device: HomeDevice.Relay): HomeDevice {
+    fun toggleRelay(device: HomeDevice.Relay, verify: Boolean = false): HomeDevice {
         val entry = tuya.getValue(device.key)
         val dp = entry.switchDp
         return relay(device.key, entry) {
-            val changed = entry.device.set(mapOf(dp to !device.on))
-            mapOf(dp to (changed[dp] ?: !device.on))
+            val on = !device.on
+            val changed = entry.device.set(mapOf(dp to on))[dp]
+            val reported = changed ?: if (verify) entry.device.status()[dp] else on
+            if (verify) check(reported is Boolean)
+            mapOf(dp to (reported ?: on))
         }
     }
 
     fun setPurifier(device: HomeDevice.Purifier, values: Map<String, String>): HomeDevice {
         val entry = dyson.getValue(device.key)
         return purifier(device.key, entry) { entry.device.set(values) }
+    }
+
+    /** Kumanda için yalnızca seçilen cihazın güncel durumunu okur ve widget ile aynı komutu gönderir. */
+    internal fun togglePower(key: String): HomeDevice? {
+        val keys = setOf(key)
+        fun readRelay() = tuya[key]?.takeIf { it.kind != TuyaKind.STATUS }?.let { entry ->
+            relay(key, entry) { entry.device.status().also { check(it[entry.switchDp] is Boolean) } }
+        }
+        fun readPurifier() = dyson[key]?.let { entry -> purifier(key, entry) { entry.device.state() } }
+
+        readRelay()?.let { first ->
+            val current = if (!first.reachable && rediscover(keys)) readRelay() ?: return null else first
+            return if (current.reachable) toggleRelay(current, verify = true) else current
+        }
+        val first = readPurifier() ?: return null
+        val current = if (!first.reachable && rediscoverDyson(keys)) readPurifier() ?: return null else first
+        val state = current.state ?: return current
+        return setPurifier(current, mapOf("fpwr" to if (state.power) "OFF" else "ON"))
     }
 
     private fun relay(key: String, entry: TuyaEntry, read: () -> Map<String, Any>): HomeDevice.Relay {
@@ -309,6 +342,24 @@ class SmartHome(private val context: Context) {
     private class CameraEntry(val name: String, val camera: EufyCamera)
 
     companion object {
+        // Widget ve erişilebilirlik servisi cihazlarla ve ayar dosyasıyla aynı sıradan çalışır.
+        private var instance: SmartHome? = null
+        private val lock = Mutex()
+
+        @Synchronized
+        internal fun shared(context: Context): SmartHome =
+            instance ?: SmartHome(context.applicationContext).also { instance = it }
+
+        internal suspend fun <T> withLock(action: () -> T): T =
+            lock.withLock { withContext(Dispatchers.IO) { action() } }
+
+        internal suspend fun <T> withConfig(context: Context, action: SmartHome.() -> T): T = withLock {
+            shared(context).run {
+                load()
+                action()
+            }
+        }
+
         internal fun configFile(context: Context) = File(context.filesDir, "home.json")
 
         private const val DP_RELAY = "1"

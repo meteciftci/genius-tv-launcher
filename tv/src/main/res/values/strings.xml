@@ -461,4 +461,9 @@
     <string name="remote_page_app_unavailable">This app is unavailable.</string>
     <string name="remote_page_no_relays">No smart plugs or relays found.</string>
     <string name="remote_page_relay_unavailable">The device couldn\'t switch to the requested state.</string>
+    <string name="keys_group_actions">Actions</string>
+    <string name="keys_group_cameras">Cameras</string>
+    <string name="keys_toggle_power">Toggle power</string>
+    <string name="keys_device_unavailable">Assigned device is unavailable.</string>
+    <string name="keys_device_result">%1$s: %2$s</string>
 </resources>

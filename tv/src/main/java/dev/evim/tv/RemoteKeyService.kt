@@ -6,14 +6,26 @@ import android.content.SharedPreferences
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
+import android.widget.Toast
 import dev.evim.tv.data.AppRepository
 import dev.evim.tv.data.FILES_APP
 import dev.evim.tv.data.KeyTarget
 import dev.evim.tv.data.LauncherPrefs
 import dev.evim.tv.data.LocalAdb
 import dev.evim.tv.data.RemoteKeys
+import dev.evim.tv.data.SleepTimer
+import dev.evim.tv.data.home.HomeDevice
+import dev.evim.tv.data.home.SmartHome
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.concurrent.thread
 
 /**
@@ -29,6 +41,7 @@ class RemoteKeyService : AccessibilityService() {
     // Bu yoldan işlenen tuşlar; getevent aynı basışı ikinci kez çalıştırmasın
     private val handled = mutableSetOf<Int>()
     private val main = Handler(Looper.getMainLooper())
+    private val shortcuts = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     @Volatile private var watching = false
     @Volatile private var rawKeys: AutoCloseable? = null
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> mappings = keys.mappings }
@@ -44,6 +57,7 @@ class RemoteKeyService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        shortcuts.cancel()
         watching = false
         rawKeys?.let { thread { runCatching { it.close() } } }
         if (::keys.isInitialized) getSharedPreferences(RemoteKeys.PREFS, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(listener)
@@ -105,14 +119,64 @@ class RemoteKeyService : AccessibilityService() {
                     AppRepository(this).launch(target.packageName)
                 }
             }
+            is KeyTarget.ToggleDevice -> if (BuildConfig.SMART_HOME) runShortcut {
+                val updated = SmartHome.withConfig(applicationContext) { togglePower(target.deviceKey) }
+                showDeviceResult(updated)
+            }
+            is KeyTarget.Camera -> if (BuildConfig.SMART_HOME) runShortcut {
+                val exists = SmartHome.withConfig(applicationContext) { hasCamera(target.deviceKey) }
+                if (exists) startActivity(MainActivity.cameraIntent(this, target.deviceKey))
+                else toast(getString(R.string.keys_device_unavailable))
+            }
+            KeyTarget.Sleep -> runShortcut {
+                withContext(Dispatchers.IO) {
+                    val app = applicationContext
+                    SleepTimer(app, LauncherPrefs(app)).sleepNow()
+                }
+            }
         }
     }
+
+    private fun runShortcut(action: suspend () -> Unit) {
+        shortcuts.launch {
+            try {
+                action()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "Kumanda kısayolu çalıştırılamadı", error)
+                toast(getString(R.string.action_failed))
+            }
+        }
+    }
+
+    private fun showDeviceResult(device: HomeDevice?) {
+        if (device == null) {
+            toast(getString(R.string.keys_device_unavailable))
+            return
+        }
+        val on = when (device) {
+            is HomeDevice.Relay -> device.on.takeIf { device.reachable }
+            is HomeDevice.Purifier -> device.state?.power
+            else -> null
+        }
+        val name = LauncherPrefs(this).deviceName(device.key) ?: device.name
+        val status = when (on) {
+            true -> R.string.remote_on
+            false -> R.string.remote_off
+            null -> R.string.home_unreachable
+        }
+        toast(getString(R.string.keys_device_result, name, getString(status)))
+    }
+
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
 
     override fun onInterrupt() = Unit
 
     private companion object {
+        const val TAG = "RemoteKeyService"
         const val RAW_RETRY_MS = 5000L
     }
 }

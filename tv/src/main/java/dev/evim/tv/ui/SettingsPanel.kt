@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,6 +58,7 @@ import dev.evim.tv.LauncherViewModel
 import dev.evim.tv.BuildConfig
 import dev.evim.tv.R
 import dev.evim.tv.data.SwitchCheck
+import dev.evim.tv.data.home.HomeDevice
 import kotlinx.coroutines.launch
 
 // Widget'ın sığdığı aralık: Dyson büyük kart, gerisi tek satır
@@ -287,24 +289,52 @@ fun SettingsDialog(
                     // Yeni öğrenilen tuş atanmadan bırakılırsa servis gereksiz açık kalmasın
                     DisposableEffect(Unit) { onDispose { vm.stopKeyLearning() } }
                     PanelHeader(keyName(keyCode), stringResource(R.string.keys_pick_body), Icons.Rounded.SettingsRemote)
+                    fun pick(target: KeyTarget?) {
+                        vm.assignKey(keyCode, target)
+                        go(Step.KEYS)
+                    }
                     Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                        KeyTargetGroup(stringResource(R.string.keys_group_actions))
                         ListRow(
                             stringResource(R.string.keys_target_home),
                             null,
                             Icons.Rounded.Home,
                             trailing = Trailing.Check(current == KeyTarget.Home),
                             modifier = Modifier.focusRequester(first),
-                        ) { vm.assignKey(keyCode, KeyTarget.Home); go(Step.KEYS) }
-                        vm.apps.forEach { app ->
-                            ListRow(app.label, trailing = Trailing.Check(current == KeyTarget.App(app.packageName))) {
-                                vm.assignKey(keyCode, KeyTarget.App(app.packageName))
-                                go(Step.KEYS)
-                            }
+                        ) { pick(KeyTarget.Home) }
+                        ListRow(stringResource(R.string.power_sleep_now), trailing = Trailing.Check(current == KeyTarget.Sleep)) {
+                            pick(KeyTarget.Sleep)
                         }
                         if (current != null) {
                             ListRow(stringResource(R.string.keys_clear), null, Icons.Rounded.DeleteForever, EvimColors.Danger) {
-                                vm.assignKey(keyCode, null)
-                                go(Step.KEYS)
+                                pick(null)
+                            }
+                        }
+                        if (BuildConfig.SMART_HOME) {
+                            val switches = vm.homeDevices.filter { it is HomeDevice.Relay || it is HomeDevice.Purifier }
+                            if (switches.isNotEmpty()) KeyTargetGroup(stringResource(R.string.smart_home_title))
+                            switches.forEach { device ->
+                                key(device.key) {
+                                    val target = KeyTarget.ToggleDevice(device.key)
+                                    ListRow(device.name, stringResource(R.string.keys_toggle_power), trailing = Trailing.Check(current == target)) {
+                                        pick(target)
+                                    }
+                                }
+                            }
+                            val cameras = vm.homeDevices.filterIsInstance<HomeDevice.Camera>()
+                            if (cameras.isNotEmpty()) KeyTargetGroup(stringResource(R.string.keys_group_cameras))
+                            cameras.forEach { device ->
+                                key(device.key) {
+                                    val target = KeyTarget.Camera(device.key)
+                                    ListRow(device.name, trailing = Trailing.Check(current == target)) { pick(target) }
+                                }
+                            }
+                        }
+                        if (vm.apps.isNotEmpty()) KeyTargetGroup(stringResource(R.string.apps_title))
+                        vm.apps.forEach { app ->
+                            key(app.packageName) {
+                                val target = KeyTarget.App(app.packageName)
+                                ListRow(app.label, trailing = Trailing.Check(current == target)) { pick(target) }
                             }
                         }
                     }
@@ -435,6 +465,17 @@ private fun targetName(vm: LauncherViewModel, target: KeyTarget): String = when 
     KeyTarget.Home -> stringResource(R.string.keys_target_home)
     is KeyTarget.App -> (vm.apps + vm.hiddenApps).firstOrNull { it.packageName == target.packageName }?.label
         ?: target.packageName
+    is KeyTarget.ToggleDevice -> vm.homeDevices.firstOrNull { it.key == target.deviceKey && (it is HomeDevice.Relay || it is HomeDevice.Purifier) }?.name
+        ?: stringResource(R.string.keys_device_unavailable)
+    is KeyTarget.Camera -> vm.homeDevices.filterIsInstance<HomeDevice.Camera>().firstOrNull { it.key == target.deviceKey }?.name
+        ?: stringResource(R.string.keys_device_unavailable)
+    KeyTarget.Sleep -> stringResource(R.string.power_sleep_now)
+}
+
+@Composable
+private fun KeyTargetGroup(title: String) {
+    Text(title, color = EvimColors.TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 4.dp))
 }
 
 /** Geri alınması zor işlemler için: odak "Vazgeç"te başlar ki yanlışlıkla OK onaylamasın. */

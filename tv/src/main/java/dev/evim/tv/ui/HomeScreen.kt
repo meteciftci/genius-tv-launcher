@@ -1,6 +1,8 @@
 package dev.evim.tv.ui
 
+import android.widget.Toast
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.rememberCoroutineScope
 import dev.evim.tv.BuildConfig
 import dev.evim.tv.R
@@ -32,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +64,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,6 +72,7 @@ import androidx.tv.material3.Text
 import dev.evim.tv.LauncherViewModel
 import dev.evim.tv.data.FILES_APP
 import dev.evim.tv.data.LauncherApp
+import dev.evim.tv.data.home.CameraFeed
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import kotlinx.coroutines.flow.first
@@ -76,7 +81,7 @@ import java.util.Calendar
 // Son kartta sağ oku durdurmak için FocusRequester.Cancel
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun HomeScreen(vm: LauncherViewModel) {
+fun HomeScreen(vm: LauncherViewModel, cameraKey: String?, onCameraDismiss: () -> Unit) {
     var focused by remember { mutableStateOf<LauncherApp?>(null) }
     var menuFor by remember { mutableStateOf<LauncherApp?>(null) }
     var showHidden by remember { mutableStateOf(false) }
@@ -374,6 +379,28 @@ fun HomeScreen(vm: LauncherViewModel) {
                 onUnhide = vm::unhide,
                 onDismiss = { showHidden = false },
             )
+        }
+        if (BuildConfig.SMART_HOME && cameraKey != null) {
+            key(cameraKey) {
+                val context = LocalContext.current
+                var camera by remember { mutableStateOf<CameraFeed?>(null) }
+                BackHandler(enabled = camera == null, onBack = onCameraDismiss)
+                LaunchedEffect(Unit) {
+                    val error = try {
+                        camera = vm.cameraShortcut(cameraKey)
+                        if (camera == null) R.string.keys_device_unavailable else null
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        R.string.action_failed
+                    }
+                    if (error != null) {
+                        Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
+                        onCameraDismiss()
+                    }
+                }
+                camera?.let { CameraDialog(it.name, it.url, it.ip, onDismiss = onCameraDismiss) }
+            }
         }
     }
 }
