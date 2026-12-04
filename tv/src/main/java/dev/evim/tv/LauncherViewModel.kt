@@ -121,8 +121,15 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     var apps by mutableStateOf<List<LauncherApp>>(emptyList())
         private set
+    internal var visibleApps by mutableStateOf<List<LauncherApp>>(emptyList())
+        private set
     var hiddenApps by mutableStateOf<List<LauncherApp>>(emptyList())
         private set
+    var kidsModeEnabled by mutableStateOf(prefs.kidsModeEnabled)
+        private set
+    internal val kidsAllowedApps: Set<String> get() = prefs.kidsAllowedApps
+    internal val kidsModeCandidates: List<LauncherApp>
+        get() = visibleApps.filter { prefs.canAllowInKidsMode(it.packageName) }
 
     /** Kumandada başka işe atanmış tuşlar (tuş kodu → iş). */
     var keyMappings by mutableStateOf(remoteKeys.mappings)
@@ -788,9 +795,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun launch(app: LauncherApp) = repo.launch(app.packageName)
+    fun launch(app: LauncherApp) {
+        if (kidsModeAllows(app.packageName)) repo.launch(app.packageName)
+    }
 
     private fun launchRemoteApp(app: LauncherApp) {
+        if (!kidsModeAllows(app.packageName)) return
         if (app.packageName == FILES_APP) {
             val context = getApplication<Application>()
             context.startActivity(
@@ -843,7 +853,19 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         publish()
     }
 
-    fun isLocked(app: LauncherApp) = app.packageName in lockedApps
+    fun isLocked(app: LauncherApp) = !kidsModeEnabled && app.packageName in lockedApps
+
+    internal fun kidsModeAllows(packageName: String) = prefs.kidsModeAllows(packageName)
+
+    internal fun enableKidsMode(allowedApps: Set<String>) {
+        prefs.enableKidsMode(allowedApps)
+        publish()
+    }
+
+    internal fun disableKidsMode() {
+        prefs.disableKidsMode()
+        publish()
+    }
 
     fun setLocked(app: LauncherApp, locked: Boolean) {
         prefs.locked = if (locked) prefs.locked + app.packageName else prefs.locked - app.packageName
@@ -857,6 +879,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Kilidi tamamen kapatır: PIN de kilitli kart listesi de silinir. */
     fun removePin() {
+        if (kidsModeEnabled) return
         prefs.pinHash = null
         prefs.locked = emptySet()
         hasPin = false
@@ -867,7 +890,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun checkPin(pin: String): PinCheck {
         val now = SystemClock.elapsedRealtime()
         if (now < pinBlockedUntil) return PinCheck.BLOCKED
-        val stored = prefs.pinHash ?: return PinCheck.OK
+        val stored = prefs.pinHash ?: return if (kidsModeEnabled) PinCheck.WRONG else PinCheck.OK
         if (PinLock.matches(stored, pin)) {
             pinFailures = 0
             return PinCheck.OK
@@ -895,21 +918,23 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun publish() {
-        if (DemoMode.enabled) {
-            apps = installed
-            hiddenApps = emptyList()
-            return
+        kidsModeEnabled = prefs.kidsModeEnabled
+        val hidden = if (DemoMode.enabled) emptySet() else prefs.hidden
+        val sorted = if (DemoMode.enabled) {
+            installed
+        } else {
+            val order = prefs.order
+            installed
+                .map { app -> app.copy(color = prefs.customColor(app.packageName)?.let(::Color) ?: app.autoColor) }
+                .sortedWith(
+                    compareBy<LauncherApp>({ order.indexOf(it.packageName).let { i -> if (i < 0) Int.MAX_VALUE else i } })
+                        .thenBy { it.label.lowercase() },
+                )
         }
-        val order = prefs.order
-        val hidden = prefs.hidden
-        val sorted = installed
-            .map { app -> app.copy(color = prefs.customColor(app.packageName)?.let(::Color) ?: app.autoColor) }
-            .sortedWith(
-                compareBy<LauncherApp>({ order.indexOf(it.packageName).let { i -> if (i < 0) Int.MAX_VALUE else i } })
-                    .thenBy { it.label.lowercase() },
-            )
-        apps = sorted.filter { it.packageName !in hidden }
+        visibleApps = sorted.filter { it.packageName !in hidden }
         hiddenApps = sorted.filter { it.packageName in hidden }
+        // Çocuk modunda gizleme listesi kullanılmaz; uygulamaların normal sırası korunur.
+        apps = if (kidsModeEnabled) sorted.filter { kidsModeAllows(it.packageName) } else visibleApps
     }
 
     private companion object {

@@ -1,23 +1,29 @@
 package dev.evim.tv.data
 
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
+import android.provider.Settings
 import androidx.core.content.edit
 
 /** Kullanıcının sıralama, gizleme ve renk tercihleri. Cihazda saklanır. */
-class LauncherPrefs(context: Context) {
+class LauncherPrefs(private val context: Context) {
     private val sp = context.getSharedPreferences("launcher", Context.MODE_PRIVATE)
+    private val settingsPackage by lazy { Intent(Settings.ACTION_SETTINGS).resolveActivity(context.packageManager)?.packageName }
 
     internal fun backupValues(): Map<String, Any?> = sp.all.filterKeys { backupType(it) != null }
 
     internal fun replaceBackupValues(values: Map<String, Any?>) = sp.replaceBackupValues(::backupType, values)
 
+    // Yedekteki PIN bilinmeyebilir; izin listesi geri gelir, çocuk modu kapalı başlar.
+    internal fun restoreBackupValues(values: Map<String, Any?>) = replaceBackupValues(values + (KEY_KIDS_MODE to false))
+
     // Kurulum bayrağı, yoksayılan güncelleme ve uyku zamanlayıcısı bu TV'de kalır.
     internal fun backupType(key: String): BackupPrefType? = when (key) {
         KEY_ORDER, KEY_PIN, KEY_REMOTE_TOKEN, KEY_DEVICE_ORDER, KEY_TUYA_USER_CODE,
         KEY_CITY, KEY_REGION -> BackupPrefType.TEXT
-        KEY_HIDDEN, KEY_LOCKED -> BackupPrefType.TEXT_SET
-        KEY_REMOTE_ENABLED -> BackupPrefType.BOOLEAN
+        KEY_HIDDEN, KEY_LOCKED, KEY_KIDS_ALLOWED -> BackupPrefType.TEXT_SET
+        KEY_REMOTE_ENABLED, KEY_KIDS_MODE -> BackupPrefType.BOOLEAN
         KEY_REMOTE_PORT, KEY_WIDGET_LIMIT -> BackupPrefType.INT
         KEY_LAT, KEY_LON -> BackupPrefType.FLOAT
         else -> when {
@@ -58,6 +64,30 @@ class LauncherPrefs(context: Context) {
     var pinHash: String?
         get() = sp.getString(KEY_PIN, null)
         set(value) = sp.edit { if (value == null) remove(KEY_PIN) else putString(KEY_PIN, value) }
+
+    val kidsModeEnabled: Boolean
+        get() = sp.getBoolean(KEY_KIDS_MODE, false)
+
+    internal val kidsAllowedApps: Set<String>
+        get() = sp.getStringSet(KEY_KIDS_ALLOWED, emptySet()).orEmpty().toSet()
+
+    internal fun enableKidsMode(allowedApps: Set<String>) {
+        check(pinHash != null)
+        sp.edit {
+            putStringSet(KEY_KIDS_ALLOWED, allowedApps.filterTo(mutableSetOf(), ::canAllowInKidsMode))
+            putBoolean(KEY_KIDS_MODE, true)
+        }
+    }
+
+    internal fun disableKidsMode() = sp.edit { putBoolean(KEY_KIDS_MODE, false) }
+
+    // Dosyalar ve ayarlar, izin listesinde bulunsalar bile çocuk modunda açılmaz.
+    internal fun canAllowInKidsMode(packageName: String): Boolean =
+        packageName != context.packageName && packageName != FILES_APP &&
+            packageName !in SETTINGS_PACKAGES && packageName != settingsPackage
+
+    fun kidsModeAllows(packageName: String): Boolean = !kidsModeEnabled ||
+        (canAllowInKidsMode(packageName) && packageName in sp.getStringSet(KEY_KIDS_ALLOWED, emptySet()).orEmpty())
 
     /** Ana ekrandaki kartta "Yoksay" denen sürüm; daha yenisi çıkınca kart yeniden görünür. */
     var ignoredUpdate: String?
@@ -156,6 +186,9 @@ class LauncherPrefs(context: Context) {
         const val KEY_HIDDEN = "hidden"
         const val KEY_LOCKED = "locked"
         const val KEY_PIN = "pin"
+        const val KEY_KIDS_MODE = "kids_mode"
+        const val KEY_KIDS_ALLOWED = "kids_allowed_apps"
+        val SETTINGS_PACKAGES = setOf("com.android.tv.settings", "com.android.settings", "com.google.android.tv.settings")
         const val KEY_REMOTE_ENABLED = "remote_enabled"
         const val KEY_REMOTE_TOKEN = "remote_token"
         const val KEY_REMOTE_PORT = "remote_port"

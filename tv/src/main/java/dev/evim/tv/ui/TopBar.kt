@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BluetoothDisabled
+import androidx.compose.material.icons.rounded.ChildCare
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.NetworkWifi1Bar
 import androidx.compose.material.icons.rounded.NetworkWifi2Bar
@@ -74,14 +75,16 @@ fun TopBar(
     onPhoneRemote: () -> Unit,
     onCleanup: () -> Unit,
     onPower: () -> Unit,
+    onExitKidsMode: () -> Unit,
     firstActionModifier: Modifier = Modifier,
 ) {
+    val kidsMode = vm.kidsModeEnabled
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(kidsMode) {
         while (true) {
             now = System.currentTimeMillis()
             delay(60_000 - now % 60_000)
-            vm.refreshRam()
+            if (!kidsMode) vm.refreshRam()
         }
     }
 
@@ -107,21 +110,34 @@ fun TopBar(
             Text(dateFormat.format(Date(now)), color = EvimColors.TextDim, fontSize = 11.sp)
         }
         Spacer(Modifier.weight(1f))
-        if (BuildConfig.SMART_HOME) {
-            HomeChip(vm = vm, onClick = onSmartHome, modifier = firstActionModifier)
+        if (kidsMode) {
+            Chip(startPadding = 4.dp, endPadding = 4.dp) {
+                IconButton(
+                    Icons.Rounded.ChildCare,
+                    stringResource(R.string.kids_mode_disable),
+                    modifier = firstActionModifier,
+                    label = stringResource(R.string.kids_mode_title),
+                    onClick = onExitKidsMode,
+                )
+                IconButton(Icons.Rounded.Tune, stringResource(R.string.settings_title), onClick = onGeniusSettings)
+            }
+        } else {
+            if (BuildConfig.SMART_HOME) {
+                HomeChip(vm = vm, onClick = onSmartHome, modifier = firstActionModifier)
+                Spacer(Modifier.width(8.dp))
+            }
+            ShortcutsChip(
+                vm = vm,
+                onGeniusSettings = onGeniusSettings,
+                onPhoneRemote = onPhoneRemote,
+                onCleanup = onCleanup,
+                onPower = onPower,
+                timerMinutes = timerMinutes,
+                wifiModifier = if (BuildConfig.SMART_HOME) Modifier else firstActionModifier,
+            )
             Spacer(Modifier.width(8.dp))
+            RamChip(vm = vm)
         }
-        ShortcutsChip(
-            vm = vm,
-            onGeniusSettings = onGeniusSettings,
-            onPhoneRemote = onPhoneRemote,
-            onCleanup = onCleanup,
-            onPower = onPower,
-            timerMinutes = timerMinutes,
-            wifiModifier = if (BuildConfig.SMART_HOME) Modifier else firstActionModifier,
-        )
-        Spacer(Modifier.width(8.dp))
-        RamChip(vm = vm)
     }
 }
 

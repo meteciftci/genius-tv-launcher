@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import dev.evim.tv.data.AppUpdate
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChildCare
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Download
@@ -64,7 +65,7 @@ import kotlinx.coroutines.launch
 // Widget'ın sığdığı aralık: Dyson büyük kart, gerisi tek satır
 private val WIDGET_LIMITS = listOf(3, 4, 5, 6)
 
-private enum class Step { MENU, WIDGET, LOCK, KEYS, KEY_LEARN, KEY_PICK, ABOUT, UPDATE, TO_GENIUS, TO_GOOGLE, UNDO_SETUP, UNINSTALL }
+private enum class Step { MENU, WIDGET, LOCK, KIDS, KEYS, KEY_LEARN, KEY_PICK, ABOUT, UPDATE, TO_GENIUS, TO_GOOGLE, UNDO_SETUP, UNINSTALL }
 
 /**
  * Launcher'ın kendi ayarları: gizli uygulamalar, hava durumu şehri, Home tuşu, hakkında ve kaldırma.
@@ -169,6 +170,12 @@ fun SettingsDialog(
                             if (vm.hasPin) stringResource(R.string.settings_lock_count, vm.lockedApps.size) else stringResource(R.string.settings_lock_off),
                             Modifier.weight(1f),
                         ) { go(Step.LOCK) }
+                        ChoiceCard(
+                            Icons.Rounded.ChildCare,
+                            stringResource(R.string.kids_mode_title),
+                            stringResource(if (vm.kidsModeEnabled) R.string.kids_mode_on else R.string.kids_mode_off),
+                            Modifier.weight(1f),
+                        ) { go(Step.KIDS) }
                         ChoiceCard(Icons.Rounded.AutoFixHigh, stringResource(R.string.settings_wizard), null, Modifier.weight(1f), onClick = onWizard)
                         // Yeni sürüm varken "Hakkında" kartı güncellemeye götürür
                         val update = vm.update
@@ -221,7 +228,9 @@ fun SettingsDialog(
                     PanelActions {
                         if (vm.hasPin) {
                             PillButton(stringResource(R.string.lock_change), Modifier.focusRequester(first)) { creating = true }
-                            PillButton(stringResource(R.string.lock_remove), danger = true) { vm.removePin(); go(Step.MENU) }
+                            if (!vm.kidsModeEnabled) {
+                                PillButton(stringResource(R.string.lock_remove), danger = true) { vm.removePin(); go(Step.MENU) }
+                            }
                         } else {
                             PillButton(stringResource(R.string.lock_set), Modifier.focusRequester(first), primary = true) { creating = true }
                         }
@@ -237,6 +246,7 @@ fun SettingsDialog(
                         )
                     }
                 }
+                Step.KIDS -> KidsModePanel(vm, first, onModeChanged = onDismiss, onBack = { go(Step.MENU) })
                 Step.KEYS -> {
                     PanelHeader(stringResource(R.string.keys_title), stringResource(R.string.keys_body), Icons.Rounded.SettingsRemote)
                     Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
@@ -330,8 +340,8 @@ fun SettingsDialog(
                                 }
                             }
                         }
-                        if (vm.apps.isNotEmpty()) KeyTargetGroup(stringResource(R.string.apps_title))
-                        vm.apps.forEach { app ->
+                        if (vm.visibleApps.isNotEmpty()) KeyTargetGroup(stringResource(R.string.apps_title))
+                        vm.visibleApps.forEach { app ->
                             key(app.packageName) {
                                 val target = KeyTarget.App(app.packageName)
                                 ListRow(app.label, trailing = Trailing.Check(current == target)) { pick(target) }
@@ -463,7 +473,7 @@ private fun keyName(code: Int): String =
 @Composable
 private fun targetName(vm: LauncherViewModel, target: KeyTarget): String = when (target) {
     KeyTarget.Home -> stringResource(R.string.keys_target_home)
-    is KeyTarget.App -> (vm.apps + vm.hiddenApps).firstOrNull { it.packageName == target.packageName }?.label
+    is KeyTarget.App -> (vm.visibleApps + vm.hiddenApps).firstOrNull { it.packageName == target.packageName }?.label
         ?: target.packageName
     is KeyTarget.ToggleDevice -> vm.homeDevices.firstOrNull { it.key == target.deviceKey && (it is HomeDevice.Relay || it is HomeDevice.Purifier) }?.name
         ?: stringResource(R.string.keys_device_unavailable)

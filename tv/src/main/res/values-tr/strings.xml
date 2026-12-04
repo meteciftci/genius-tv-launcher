@@ -451,4 +451,11 @@
     <string name="keys_toggle_power">Aç / kapat</string>
     <string name="keys_device_unavailable">Atanan cihaz kullanılamıyor.</string>
     <string name="keys_device_result">%1$s: %2$s</string>
+    <string name="kids_mode_title">Çocuk modu</string>
+    <string name="kids_mode_on">Açık</string>
+    <string name="kids_mode_off">Kapalı</string>
+    <string name="kids_mode_choose_apps">Çocuk modunda açılabilecek uygulamaları seçin.</string>
+    <string name="kids_mode_enable">Çocuk modunu aç</string>
+    <string name="kids_mode_disable">Çocuk modunu kapat</string>
+    <string name="kids_mode_exit_hint">Çocuk modunu kapatmak için PIN girin.</string>
 </resources>

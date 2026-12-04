@@ -466,4 +466,11 @@
     <string name="keys_toggle_power">Toggle power</string>
     <string name="keys_device_unavailable">Assigned device is unavailable.</string>
     <string name="keys_device_result">%1$s: %2$s</string>
+    <string name="kids_mode_title">Kids mode</string>
+    <string name="kids_mode_on">On</string>
+    <string name="kids_mode_off">Off</string>
+    <string name="kids_mode_choose_apps">Choose which apps can open in Kids mode.</string>
+    <string name="kids_mode_enable">Turn on Kids mode</string>
+    <string name="kids_mode_disable">Turn off Kids mode</string>
+    <string name="kids_mode_exit_hint">Enter your PIN to turn off Kids mode.</string>
 </resources>

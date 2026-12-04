@@ -82,6 +82,7 @@ import java.util.Calendar
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun HomeScreen(vm: LauncherViewModel, cameraKey: String?, onCameraDismiss: () -> Unit) {
+    val kidsMode = vm.kidsModeEnabled
     var focused by remember { mutableStateOf<LauncherApp?>(null) }
     var menuFor by remember { mutableStateOf<LauncherApp?>(null) }
     var showHidden by remember { mutableStateOf(false) }
@@ -99,10 +100,14 @@ fun HomeScreen(vm: LauncherViewModel, cameraKey: String?, onCameraDismiss: () ->
     // PIN doğru girilince yapılacak iş; PIN yoksa önce oluşturulup sonra yapılacak iş
     var afterPin by remember { mutableStateOf<(() -> Unit)?>(null) }
     var afterNewPin by remember { mutableStateOf<(() -> Unit)?>(null) }
-    // PIN belirlenmişse Genius ayarları da PIN ister; yoksa kilit kaldırılabilirdi
-    val withPin: (() -> Unit) -> Unit = { action -> if (vm.hasPin) afterPin = action else action() }
+    // PIN belirlenmişse Genius ayarları da PIN ister; çocuk modunda bu denetim zorunlu.
+    val withPin: (() -> Unit) -> Unit = { action -> if (kidsMode || vm.hasPin) afterPin = action else action() }
     // Dosyalar kartı bir uygulama değil, launcher'ın kendi ekranını açar
-    val launch: (LauncherApp) -> Unit = { app -> if (app.packageName == FILES_APP) showFiles = true else vm.launch(app) }
+    val launch: (LauncherApp) -> Unit = { app ->
+        if (vm.kidsModeAllows(app.packageName)) {
+            if (app.packageName == FILES_APP) showFiles = true else vm.launch(app)
+        }
+    }
     val open: (LauncherApp) -> Unit = { app -> if (vm.isLocked(app)) afterPin = { launch(app) } else launch(app) }
     // Şehir ayarlardan seçildiyse sonunda hava paneline değil ayarlara dönülür
     var cityFromSettings by remember { mutableStateOf(false) }
@@ -118,11 +123,20 @@ fun HomeScreen(vm: LauncherViewModel, cameraKey: String?, onCameraDismiss: () ->
     val accentState = animateColorAsState(current?.color ?: EvimColors.Picks.last(), tween(500), label = "accent")
     val accent: () -> Color = { accentState.value }
 
-    // İlk açılışta pencere odaklanıp ilk uygulama kartı yerleşene kadar bekle.
-    LaunchedEffect(Unit) {
+    // Açılışta ve mod değişince ilk karta, izinli kart yoksa hava durumuna odaklan.
+    val firstKidsApp = if (kidsMode) vm.apps.firstOrNull()?.packageName else null
+    LaunchedEffect(kidsMode, firstKidsApp) {
         snapshotFlow {
-            windowInfo.isWindowFocused && !vm.setupPending && !showWizard &&
-                appRowState.layoutInfo.visibleItemsInfo.any { it.index == 0 }
+            windowInfo.isWindowFocused && !showWizard && (kidsMode || !vm.setupPending && vm.apps.isNotEmpty())
+        }.first { it }
+        if (kidsMode && firstKidsApp == null) {
+            weatherFocus.requestFocus()
+            return@LaunchedEffect
+        }
+        if (appRowState.firstVisibleItemIndex != 0) appRowState.scrollToItem(0)
+        snapshotFlow {
+            val firstPackage = vm.apps.firstOrNull()?.packageName
+            windowInfo.isWindowFocused && appRowState.layoutInfo.visibleItemsInfo.any { it.index == 0 && it.key == firstPackage }
         }.first { it }
         firstCard.requestFocus()
     }
@@ -145,12 +159,17 @@ fun HomeScreen(vm: LauncherViewModel, cameraKey: String?, onCameraDismiss: () ->
         showPhoneRemote = false
         afterPin = null
         afterNewPin = null
-        runCatching { firstCard.requestFocus() }
+        val homeFocus = if (kidsMode && vm.apps.isEmpty()) weatherFocus else firstCard
+        runCatching { homeFocus.requestFocus() }
     }
 
     // Kumanda tuşuyla istenen kilitli uygulama ya da Dosyalar: kartla açılıyormuş gibi
-    LaunchedEffect(vm.openRequest, vm.apps) {
+    LaunchedEffect(vm.openRequest, vm.apps, kidsMode) {
         val pkg = vm.openRequest ?: return@LaunchedEffect
+        if (!vm.kidsModeAllows(pkg)) {
+            vm.openRequest = null
+            return@LaunchedEffect
+        }
         val app = vm.apps.firstOrNull { it.packageName == pkg } ?: (vm.hiddenApps.firstOrNull { it.packageName == pkg })
         if (app == null && vm.apps.isEmpty()) return@LaunchedEffect
         vm.openRequest = null
@@ -161,6 +180,7 @@ fun HomeScreen(vm: LauncherViewModel, cameraKey: String?, onCameraDismiss: () ->
     // Google TV'deki gibi art arda iki basış ekran koruyucuyu başlatır
     var lastBack by remember { mutableLongStateOf(0L) }
     BackHandler {
+        if (kidsMode) return@BackHandler
         if (movingPackage != null) {
             movingPackage = null
             return@BackHandler
@@ -189,9 +209,13 @@ fun HomeScreen(vm: LauncherViewModel, cameraKey: String?, onCameraDismiss: () ->
                     if (FILES_APP in vm.lockedApps) withPin { showCleanup = true } else showCleanup = true
                 },
                 onPower = { showPower = true },
+                onExitKidsMode = { afterPin = vm::disableKidsMode },
                 firstActionModifier = Modifier
                     .focusRequester(firstTopAction)
-                    .focusProperties { start = weatherFocus },
+                    .focusProperties {
+                        start = weatherFocus
+                        if (kidsMode) down = weatherFocus
+                    },
             )
             Spacer(Modifier.height(8.dp))
             Box(Modifier.fillMaxWidth()) {
@@ -201,10 +225,10 @@ fun HomeScreen(vm: LauncherViewModel, cameraKey: String?, onCameraDismiss: () ->
                     onWeatherClick = { showWeather = true },
                     modifier = Modifier.focusRequester(weatherFocus).focusProperties {
                         up = firstTopAction
-                        if (!BuildConfig.SMART_HOME || vm.homeDevices.isEmpty()) end = firstTopAction
+                        if (kidsMode || !BuildConfig.SMART_HOME || vm.homeDevices.isEmpty()) end = firstTopAction
                     },
                 )
-                vm.updateNotice?.let { update ->
+                if (!kidsMode) vm.updateNotice?.let { update ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         UpdateCard(
                             version = update.version,
@@ -236,18 +260,17 @@ fun HomeScreen(vm: LauncherViewModel, cameraKey: String?, onCameraDismiss: () ->
                     AppCard(
                         app = app,
                         moving = movingPackage == app.packageName,
-                        locked = app.packageName in vm.lockedApps,
-                        modifier = when (index) {
-                            0 -> Modifier.focusRequester(firstCard).focusProperties { up = weatherFocus }
+                        locked = vm.isLocked(app),
+                        modifier = (if (index == 0) Modifier.focusRequester(firstCard) else Modifier).focusProperties {
+                            if (kidsMode || index == 0) up = weatherFocus
                             // Satırın sonunda sağ ok yerinde kalsın; yoksa odak en yakın öğeye, sağ üstteki Boşalt'a sıçrıyor
-                            vm.apps.lastIndex -> Modifier.focusProperties { right = FocusRequester.Cancel }
-                            else -> Modifier
+                            if (index == vm.apps.lastIndex) right = FocusRequester.Cancel
                         },
                         onFocused = { focused = app },
                         onClick = {
                             if (movingPackage != null) movingPackage = null else open(app)
                         },
-                        onLongClick = { if (movingPackage == null) menuFor = app },
+                        onLongClick = { if (!kidsMode && movingPackage == null) menuFor = app },
                         onMove = { delta -> vm.move(app, delta) },
                     )
                 }
@@ -255,7 +278,7 @@ fun HomeScreen(vm: LauncherViewModel, cameraKey: String?, onCameraDismiss: () ->
         }
 
         // Sağ üstte, büyük harfin eski yerinde; lite sürümde akıllı ev yok, sağ taraf boş kalır
-        if (BuildConfig.SMART_HOME) HomeWidget(
+        if (!kidsMode && BuildConfig.SMART_HOME) HomeWidget(
             vm = vm,
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -292,7 +315,7 @@ fun HomeScreen(vm: LauncherViewModel, cameraKey: String?, onCameraDismiss: () ->
         }
         if (showCleanup) CleanupDialog(onDismiss = { showCleanup = false })
         // Eski paket adıyla kurulu sürümden geçiş: Home'u devralıp eskisini kaldırmayı önerir
-        if (vm.showLegacyTakeover) {
+        if (!kidsMode && vm.showLegacyTakeover) {
             val legacyScope = rememberCoroutineScope()
             var legacyError by remember { mutableStateOf<Int?>(null) }
             ConfirmPanel(
@@ -327,7 +350,7 @@ fun HomeScreen(vm: LauncherViewModel, cameraKey: String?, onCameraDismiss: () ->
             )
         }
         // İlk açılışta kendiliğinden, sonra Genius ayarlarından
-        if (showWizard || vm.setupPending) {
+        if (showWizard || !kidsMode && vm.setupPending) {
             SetupWizardDialog(vm = vm, onDismiss = { showWizard = false })
         }
         if (BuildConfig.SMART_HOME && showSmartHome) {
@@ -350,7 +373,10 @@ fun HomeScreen(vm: LauncherViewModel, cameraKey: String?, onCameraDismiss: () ->
             WeatherDialog(
                 city = vm.city,
                 forecast = vm.forecast,
-                onChangeCity = { showWeather = false; pickingCity = true },
+                onChangeCity = {
+                    showWeather = false
+                    if (kidsMode) withPin { pickingCity = true } else pickingCity = true
+                },
                 onDismiss = { showWeather = false },
             )
         }

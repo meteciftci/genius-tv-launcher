@@ -108,10 +108,19 @@ class RemoteKeyService : AccessibilityService() {
     private fun run(target: KeyTarget) {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(packageName)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val prefs = LauncherPrefs(this)
+        // Çocuk modunda yalnızca izinli uygulamalar açılır; akıllı ev ve kamera da ekranda gizli olduğu için çalışmaz
+        if (prefs.kidsModeEnabled) {
+            val allowed = when (target) {
+                KeyTarget.Home, KeyTarget.Sleep -> true
+                is KeyTarget.App -> prefs.kidsModeAllows(target.packageName)
+                is KeyTarget.ToggleDevice, is KeyTarget.Camera -> false
+            }
+            if (!allowed) return
+        }
         when (target) {
             KeyTarget.Home -> runCatching { startActivity(home) }
             is KeyTarget.App -> {
-                val prefs = LauncherPrefs(this)
                 // Kilitli uygulama PIN'siz açılmasın: launcher açılır ve PIN'i o sorar. Dosyalar da launcher'ın ekranı.
                 if (target.packageName == FILES_APP || prefs.pinHash != null && target.packageName in prefs.locked) {
                     runCatching { startActivity(home.putExtra(MainActivity.EXTRA_OPEN, target.packageName)) }

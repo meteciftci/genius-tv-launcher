@@ -110,7 +110,7 @@ internal class PhoneRemote(
     }
 
     private fun state(): JSONObject {
-        val locked = prefs.locked
+        val locked = if (prefs.kidsModeEnabled) emptySet() else prefs.locked
         val apps = JSONArray()
         visibleApps().forEach {
             apps.put(JSONObject().put("id", it.packageName).put("name", it.label).put("locked", it.packageName in locked))
@@ -127,8 +127,9 @@ internal class PhoneRemote(
     }
 
     private fun openApp(packageName: String): Result {
+        if (!prefs.kidsModeAllows(packageName)) return Result(403, "app_unavailable")
         val app = visibleApps().firstOrNull { it.packageName == packageName } ?: return Result(404, "app_unavailable")
-        if (packageName in prefs.locked) return Result(403, "locked")
+        if (!prefs.kidsModeEnabled && packageName in prefs.locked) return Result(403, "locked")
         return if (runCatching { launchApp(app) }.isSuccess) Result(200) else Result(500, "app_unavailable")
     }
 
@@ -142,11 +143,12 @@ internal class PhoneRemote(
 
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri.toASCIIString()).normalizeScheme())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val locked = prefs.locked
+        val locked = if (prefs.kidsModeEnabled) emptySet() else prefs.locked
         val youtubeLink = (host == "youtu.be" && uri.path.startsWith("/") && uri.path.length > 1) ||
             ((host == "youtube.com" || host.endsWith(".youtube.com")) &&
                 (uri.path == "/watch" || uri.path.startsWith("/shorts/")))
         if (youtubeLink) {
+            if (!prefs.kidsModeAllows(YOUTUBE)) return Result(403, "app_unavailable")
             if (YOUTUBE in locked) return Result(403, "locked")
             if (start(Intent(intent).setPackage(YOUTUBE))) return Result(200)
         }
@@ -155,7 +157,7 @@ internal class PhoneRemote(
         intent.addCategory(Intent.CATEGORY_BROWSABLE)
         val pm = context.packageManager
         val browsers = pm.queryIntentActivities(Intent(intent).setData(Uri.parse("$scheme:")), PackageManager.MATCH_DEFAULT_ONLY)
-            .map { it.activityInfo.packageName }.distinct()
+            .map { it.activityInfo.packageName }.distinct().filter(prefs::kidsModeAllows)
         val preferred = intent.resolveActivity(pm)?.packageName
         for (browser in browsers.sortedBy { it != preferred }) {
             if (browser !in locked && start(Intent(intent).setPackage(browser))) return Result(200)

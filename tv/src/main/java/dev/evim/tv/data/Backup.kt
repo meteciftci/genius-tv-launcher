@@ -111,7 +111,7 @@ internal class Backup(private val context: Context) {
         val previousLauncher = launcher.backupValues()
         val previousKeys = keys.backupValues()
         try {
-            launcher.replaceBackupValues(launcherValues)
+            launcher.restoreBackupValues(launcherValues)
             keys.replaceBackupValues(keyValues)
             // Ev yapılandırması kendi yükleyicisinde denetlenir, taşınır ve atomik olarak yazılır.
             snapshot.smartHome?.let { config -> home?.restoreBackup(config) }
