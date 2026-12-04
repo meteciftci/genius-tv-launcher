@@ -107,6 +107,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val error = runCatching { withContext(Dispatchers.IO) { legacy.takeOver() } }.exceptionOrNull()
         legacyInstalled = legacy.installed
         geniusIsHome = homeSwitch.isGeniusHome
+        // Eski uygulamanın kartı hemen kalksın
+        refresh()
         return error?.let(::errorText)
     }
     private val setup = Setup(app)

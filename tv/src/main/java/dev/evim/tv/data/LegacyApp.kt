@@ -18,11 +18,20 @@ class LegacyApp(private val context: Context) {
     val installed: Boolean
         get() = runCatching { context.packageManager.getPackageInfo(PACKAGE, 0) }.isSuccess
 
-    /** Home'a basınca eski uygulama mı açılıyor? Öyleyse sistemin ana ekranı zaten kapatılmıştır. */
+    /**
+     * Home eski uygulamada mı? Yeni uygulama kurulunca Android kayıtlı ana ekran tercihini sıfırlar; o zaman Home
+     * seçiciye ("android") düşer. Seçicide yalnızca eskisi ve bu uygulama varsa sistemin ana ekranı zaten kapatılmıştır,
+     * Home eskisine aitti sayılır.
+     */
     private val isHome: Boolean
         get() {
             val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-            return context.packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == PACKAGE
+            val pm = context.packageManager
+            val resolved = pm.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+            if (resolved == PACKAGE) return true
+            if (resolved != "android") return false
+            val candidates = pm.queryIntentActivities(home, 0).map { it.activityInfo.packageName }.toSet()
+            return PACKAGE in candidates && candidates.all { it == PACKAGE || it == context.packageName }
         }
 
     /** Home eskisindeyse önce yenisine verilir ki kaldırılınca TV ana ekransız kalmasın; sonra eskisi kaldırılır. */
