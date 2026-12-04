@@ -19,6 +19,7 @@ import dev.evim.tv.data.AppRepository
 import dev.evim.tv.data.AppUpdate
 import dev.evim.tv.data.Backup
 import dev.evim.tv.data.BackupSnapshot
+import dev.evim.tv.data.CacheClearUnsupportedException
 import dev.evim.tv.data.UpdateException
 import dev.evim.tv.data.Updater
 import dev.evim.tv.data.City
@@ -61,6 +62,7 @@ import dev.evim.tv.data.home.TuyaSession
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import dev.evim.tv.data.home.withName
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -71,6 +73,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.net.SocketTimeoutException
 
 /** Dil değişince de doğru görünsün diye metin değil kaynak kimliği tutulur. */
 class RamMessage(@StringRes val text: Int, vararg val args: Any)
@@ -115,6 +118,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     // Tuya cihazları aynı anda tek yerel bağlantı kabul edebiliyor; sorgu ve komutlar sırayla gider
     private val homeLock = Mutex()
     private var installed: List<LauncherApp> = emptyList()
+    private var refreshAppsJob: Job? = null
 
     var apps by mutableStateOf<List<LauncherApp>>(emptyList())
         private set
@@ -491,7 +495,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refresh() {
-        viewModelScope.launch {
+        // Kaldırmadan önce başlayan tarama, güncel uygulama listesinin üzerine yazmasın.
+        refreshAppsJob?.cancel()
+        refreshAppsJob = viewModelScope.launch {
             installed = withContext(Dispatchers.Default) { repo.loadApps().let { if (DemoMode.enabled) DemoMode.apps(it) else it } }
             publish()
         }
@@ -700,7 +706,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         is HomeSwitchBlockedException -> R.string.home_blocked
         is SetupJournalException -> R.string.setup_journal_unreadable
         is AdbAuthException -> R.string.adb_needs_permission
-        is AdbConnectException -> R.string.adb_off
+        // TV izin penceresinde cevap gelmezse el sıkışması zaman aşımına uğrayabilir.
+        is AdbConnectException -> if (error.cause is SocketTimeoutException) R.string.adb_needs_permission else R.string.adb_off
+        is CacheClearUnsupportedException -> R.string.app_cache_clear_unsupported
         else -> R.string.action_failed
     }
 
@@ -749,6 +757,34 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun launch(app: LauncherApp) = repo.launch(app.packageName)
 
     fun openAppInfo(app: LauncherApp) = repo.openAppInfo(app.packageName)
+
+    internal var canClearAppCache by mutableStateOf(repo.supportsCacheClear)
+        private set
+
+    internal fun canManageApp(app: LauncherApp) = repo.canManageApp(app.packageName)
+
+    internal fun canUninstallApp(app: LauncherApp) = repo.canUninstallApp(app.packageName)
+
+    internal fun clearAppCache(app: LauncherApp, onDone: (Int?) -> Unit) =
+        runAppAction(onDone) { repo.clearAppCache(app.packageName) }
+
+    internal fun forceStopApp(app: LauncherApp, onDone: (Int?) -> Unit) =
+        runAppAction(onDone) { repo.forceStopApp(app.packageName) }
+
+    internal fun uninstallApp(app: LauncherApp, onDone: (Int?) -> Unit) = runAppAction({ error ->
+        // Bağlantı koptuysa bile kaldırma tamamlanmış olabilir.
+        refresh()
+        onDone(error)
+    }) { repo.uninstallApp(app.packageName) }
+
+    private fun runAppAction(onDone: (Int?) -> Unit, action: () -> Unit) {
+        viewModelScope.launch {
+            val error = runCatching { withContext(Dispatchers.IO) { action() } }.exceptionOrNull()
+            if (error is CancellationException) throw error
+            if (error is CacheClearUnsupportedException) canClearAppCache = false
+            onDone(error?.let(::errorText))
+        }
+    }
 
     /** Kartı görünen listede [delta] kadar kaydırır (-1 sola, +1 sağa). */
     fun move(app: LauncherApp, delta: Int) {

@@ -437,4 +437,12 @@
     <string name="files_subtitles_off">Off</string>
     <string name="files_resume_hint">Resuming from %1$s</string>
     <string name="files_start_over">Start over</string>
+    <string name="menu_clear_cache">Clear cache</string>
+    <string name="menu_force_stop">Force stop</string>
+    <string name="app_cache_cleared">Cache cleared.</string>
+    <string name="app_cache_clear_unsupported">Clearing an app\'s cache is unavailable on this TV.</string>
+    <string name="app_force_stopped">App stopped.</string>
+    <string name="app_uninstall_title">Uninstall %1$s?</string>
+    <string name="app_uninstall_body">The app and its data will be removed from this TV.</string>
+    <string name="app_uninstalled">App uninstalled.</string>
 </resources>

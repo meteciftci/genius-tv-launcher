@@ -15,14 +15,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
@@ -47,10 +52,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import dev.evim.tv.LauncherViewModel
 import dev.evim.tv.data.LauncherApp
 
 /** OK basılı tutulunca açılan kart menüsü. */
@@ -67,11 +74,50 @@ fun AppMenu(
     locked: Boolean,
     onLock: () -> Unit,
 ) {
+    val vm: LauncherViewModel = viewModel()
+    val canManage = remember(vm, app.packageName) { vm.canManageApp(app) }
+    val canUninstall = remember(vm, app.packageName) { vm.canUninstallApp(app) }
     var pickingColor by remember { mutableStateOf(false) }
-    val first = remember { FocusRequester() }
-    LaunchedEffect(pickingColor) { runCatching { first.requestFocus() } }
+    var confirmingUninstall by remember { mutableStateOf(false) }
+    var working by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<Int?>(null) }
 
-    Dialog(onDismissRequest = { if (pickingColor) pickingColor = false else onDismiss() }) {
+    fun runAction(success: Int, start: ((Int?) -> Unit) -> Unit) {
+        if (working) return
+        working = true
+        start { error ->
+            message = error ?: success
+            working = false
+        }
+    }
+
+    if (confirmingUninstall) {
+        ConfirmPanel(
+            title = stringResource(R.string.app_uninstall_title, app.label),
+            body = stringResource(R.string.app_uninstall_body),
+            confirm = stringResource(R.string.uninstall_confirm),
+            danger = true,
+            onConfirm = {
+                confirmingUninstall = false
+                runAction(R.string.app_uninstalled) { vm.uninstallApp(app, it) }
+            },
+            onDismiss = { confirmingUninstall = false },
+        )
+        return
+    }
+
+    val first = remember { FocusRequester() }
+    LaunchedEffect(pickingColor, working, message) {
+        if (!working) runCatching { first.requestFocus() }
+    }
+
+    Dialog(onDismissRequest = {
+        when {
+            working -> Unit
+            pickingColor -> pickingColor = false
+            else -> onDismiss()
+        }
+    }) {
         Panel {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(app.icon, null, Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)))
@@ -79,17 +125,37 @@ fun AppMenu(
                 Text(app.label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(16.dp))
-            if (!pickingColor) {
-                ListRow(stringResource(R.string.menu_open), icon = Icons.Rounded.OpenInNew, modifier = Modifier.focusRequester(first), onClick = onOpen)
-                ListRow(stringResource(R.string.menu_move), icon = Icons.Rounded.SwapHoriz, onClick = onMove)
-                ListRow(stringResource(R.string.menu_pick_color), icon = Icons.Rounded.Palette, onClick = { pickingColor = true })
-                ListRow(stringResource(R.string.menu_hide), icon = Icons.Rounded.VisibilityOff, onClick = onHide)
-                ListRow(
-                    stringResource(if (locked) R.string.menu_unlock else R.string.menu_lock),
-                    icon = if (locked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
-                    onClick = onLock,
-                )
-                if (onInfo != null) ListRow(stringResource(R.string.menu_app_info), icon = Icons.Rounded.Info, onClick = onInfo)
+            if (working || message != null) {
+                PanelText(stringResource(message ?: R.string.working))
+                if (!working) MenuItem(stringResource(R.string.done), Modifier.focusRequester(first), onDismiss)
+            } else if (!pickingColor) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    ListRow(stringResource(R.string.menu_open), icon = Icons.Rounded.OpenInNew, modifier = Modifier.focusRequester(first), onClick = onOpen)
+                    ListRow(stringResource(R.string.menu_move), icon = Icons.Rounded.SwapHoriz, onClick = onMove)
+                    ListRow(stringResource(R.string.menu_pick_color), icon = Icons.Rounded.Palette, onClick = { pickingColor = true })
+                    ListRow(stringResource(R.string.menu_hide), icon = Icons.Rounded.VisibilityOff, onClick = onHide)
+                    ListRow(
+                        stringResource(if (locked) R.string.menu_unlock else R.string.menu_lock),
+                        icon = if (locked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                        onClick = onLock,
+                    )
+                    if (onInfo != null) ListRow(stringResource(R.string.menu_app_info), icon = Icons.Rounded.Info, onClick = onInfo)
+                    if (canManage && vm.canClearAppCache) {
+                        ListRow(stringResource(R.string.menu_clear_cache), icon = Icons.Rounded.CleaningServices) {
+                            runAction(R.string.app_cache_cleared) { vm.clearAppCache(app, it) }
+                        }
+                    }
+                    if (canManage) {
+                        ListRow(stringResource(R.string.menu_force_stop), icon = Icons.Rounded.Stop) {
+                            runAction(R.string.app_force_stopped) { vm.forceStopApp(app, it) }
+                        }
+                    }
+                    if (canUninstall) {
+                        ListRow(stringResource(R.string.uninstall_confirm), icon = Icons.Rounded.Delete, tint = EvimColors.Danger) {
+                            confirmingUninstall = true
+                        }
+                    }
+                }
             } else {
                 Text(stringResource(R.string.color_title), color = EvimColors.TextDim, fontSize = 11.sp)
                 Spacer(Modifier.height(10.dp))

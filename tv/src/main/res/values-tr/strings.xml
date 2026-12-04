@@ -422,4 +422,12 @@
     <string name="files_subtitles_off">Kapalı</string>
     <string name="files_resume_hint">%1$s konumundan devam ediliyor</string>
     <string name="files_start_over">Baştan başlat</string>
+    <string name="menu_clear_cache">Önbelleği temizle</string>
+    <string name="menu_force_stop">Zorla durdur</string>
+    <string name="app_cache_cleared">Önbellek temizlendi.</string>
+    <string name="app_cache_clear_unsupported">Bu TV\'de uygulama önbelleği temizlenemiyor.</string>
+    <string name="app_force_stopped">Uygulama durduruldu.</string>
+    <string name="app_uninstall_title">%1$s kaldırılsın mı?</string>
+    <string name="app_uninstall_body">Uygulama ve verileri bu TV\'den silinecek.</string>
+    <string name="app_uninstalled">Uygulama kaldırıldı.</string>
 </resources>

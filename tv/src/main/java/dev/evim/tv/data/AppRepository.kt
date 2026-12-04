@@ -8,6 +8,8 @@ import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
 import android.net.Uri
@@ -39,6 +41,8 @@ data class RamInfo(val usedFraction: Float, val totalMb: Long)
 
 /** Wi-Fi sinyali 0-4 arası; null ise Wi-Fi'ye bağlı değil. */
 data class SystemStatus(val wifiLevel: Int?, val bluetoothOn: Boolean)
+
+internal class CacheClearUnsupportedException(cause: Throwable? = null) : IllegalStateException(cause)
 
 class AppRepository(private val context: Context) {
     private val pm = context.packageManager
@@ -83,6 +87,49 @@ class AppRepository(private val context: Context) {
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
         runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
+
+    internal val supportsCacheClear: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+
+    internal fun canManageApp(packageName: String) = managedAppInfo(packageName) != null
+
+    internal fun canUninstallApp(packageName: String): Boolean {
+        val appInfo = managedAppInfo(packageName) ?: return false
+        return (appInfo.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) == 0
+    }
+
+    private fun managedAppInfo(packageName: String): ApplicationInfo? {
+        if (packageName == context.packageName || packageName == FILES_APP || !PACKAGE_NAME.matches(packageName)) return null
+        return try {
+            pm.getApplicationInfo(packageName, 0)
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        }
+    }
+
+    /** Önbelleği siler. Başka uygulamanın önbellek boyutu ek izin istediği için ölçülmez. */
+    internal fun clearAppCache(packageName: String) {
+        check(canManageApp(packageName))
+        if (!supportsCacheClear) throw CacheClearUnsupportedException()
+        // Komut reddedilirse bu TV'de seçenek gizlenir; ADB bağlantı hataları ayrı bildirilir.
+        try {
+            check(adb.shell("pm clear --cache-only $packageName").reportsSuccess())
+        } catch (error: IllegalStateException) {
+            throw CacheClearUnsupportedException(error)
+        }
+    }
+
+    internal fun forceStopApp(packageName: String) {
+        check(canManageApp(packageName))
+        adb.shell("am force-stop $packageName")
+    }
+
+    internal fun uninstallApp(packageName: String) {
+        // Onay penceresi açıkken paket değişmiş olabilir; kaldırmadan önce yeniden denetle.
+        check(canUninstallApp(packageName))
+        check(adb.shell("pm uninstall --user 0 $packageName").reportsSuccess())
+    }
+
+    private fun String.reportsSuccess() = lineSequence().any { it.trim() == "Success" }
 
     fun systemStatus(): SystemStatus {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
@@ -196,6 +243,7 @@ class AppRepository(private val context: Context) {
     private companion object {
         const val ICON_PX = 192
         const val TV_SETTINGS_PACKAGE = "com.android.tv.settings"
+        val PACKAGE_NAME = Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*")
         val FALLBACK = Color(0xFF4A5060)
         val FILES_COLOR = Color(0xFF2F6FDB)
     }
