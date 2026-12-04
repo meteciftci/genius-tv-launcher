@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocationOn
@@ -79,6 +80,7 @@ fun SettingsDialog(
     var step by remember { mutableStateOf(if (startAtUpdate) Step.UPDATE else Step.MENU) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
+    var showBackup by remember { mutableStateOf(false) }
     var erasesNetworks by remember { mutableStateOf(false) }
     // Atanan ya da değiştirilen kumanda tuşunun kodu
     var keyCode by remember { mutableStateOf(0) }
@@ -181,6 +183,9 @@ fun SettingsDialog(
                         }
                     }
                     Spacer(Modifier.height(6.dp))
+                    ListRow(stringResource(R.string.backup_title), icon = Icons.Rounded.Download, trailing = Trailing.Chevron) {
+                        if (!busy) showBackup = true
+                    }
                     ListRow(stringResource(R.string.settings_uninstall), stringResource(R.string.settings_uninstall_hint), Icons.Rounded.DeleteForever, EvimColors.Danger, trailing = Trailing.Chevron) {
                         go(Step.UNINSTALL)
                     }
@@ -418,6 +423,7 @@ fun SettingsDialog(
             setupError?.takeIf { it != error }?.let { PanelNote(stringResource(it)) }
         }
     }
+    if (showBackup) BackupDialog(vm, onDismiss = { showBackup = false })
 }
 
 @Composable

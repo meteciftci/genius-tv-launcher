@@ -17,6 +17,8 @@ import dadb.AdbAuthException
 import dadb.AdbConnectException
 import dev.evim.tv.data.AppRepository
 import dev.evim.tv.data.AppUpdate
+import dev.evim.tv.data.Backup
+import dev.evim.tv.data.BackupSnapshot
 import dev.evim.tv.data.UpdateException
 import dev.evim.tv.data.Updater
 import dev.evim.tv.data.City
@@ -61,6 +63,7 @@ import kotlinx.coroutines.coroutineScope
 import dev.evim.tv.data.home.withName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -75,6 +78,7 @@ class RamMessage(@StringRes val text: Int, vararg val args: Any)
 class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = AppRepository(app)
     private val prefs = LauncherPrefs(app)
+    internal val backup by lazy { Backup(app) }
     private val sleepTimer = SleepTimer(app, prefs)
     var sleepTimerEndMillis by mutableLongStateOf(prefs.sleepTimerEndMillis)
         private set
@@ -292,8 +296,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (!BuildConfig.SMART_HOME) return
         homeJob?.cancel()
         homeJob = viewModelScope.launch {
-            withContext(Dispatchers.IO) { runCatching { home.load() } }
-            homeConfigured = home.isConfigured
+            homeConfigured = homeIo {
+                runCatching { home.load() }
+                home.isConfigured
+            }
             while (isActive && home.isConfigured) {
                 homeDevices = present(homeIo { home.poll() })
                 delay(HOME_REFRESH_MS)
@@ -452,6 +458,38 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun <T> homeIo(block: () -> T): T = withContext(Dispatchers.IO) { homeLock.withLock { block() } }
 
+    internal suspend fun saveBackup(location: Backup.Location, includeHome: Boolean, code: String?) =
+        homeIo { backup.save(location, appVersion, includeHome, code) }
+
+    internal suspend fun restoreBackup(snapshot: BackupSnapshot) = withContext(NonCancellable) {
+        val restoreHome = BuildConfig.SMART_HOME && snapshot.smartHome != null
+        homeIo {
+            synchronized(remotePrefsLock) {
+                backup.restore(snapshot, if (restoreHome) home else null)
+                remoteRequest = RemoteRequest(prefs.remoteEnabled)
+            }
+        }
+        lockedApps = prefs.locked
+        hasPin = prefs.pinHash != null
+        pinFailures = 0
+        pinBlockedUntil = 0L
+        keyMappings = remoteKeys.mappings
+        widgetLimit = prefs.widgetLimit
+        val restoredCity = prefs.city
+        if (city != restoredCity) {
+            city = restoredCity
+            forecast = null
+            startWeatherUpdates()
+        }
+        remoteEnabled = prefs.remoteEnabled
+        remoteUrl = null
+        refreshRemoteUrl()
+        if (restoreHome) homeDevices = emptyList()
+        startHomeUpdates()
+        publish()
+        refresh()
+    }
+
     fun refresh() {
         viewModelScope.launch {
             installed = withContext(Dispatchers.Default) { repo.loadApps().let { if (DemoMode.enabled) DemoMode.apps(it) else it } }
@@ -485,6 +523,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         private set
     private class RemoteRequest(val enabled: Boolean)
 
+    private val remotePrefsLock = Any()
     @Volatile private var remoteRequest = RemoteRequest(remoteEnabled)
     private val remoteUpdates = Channel<Unit>(Channel.CONFLATED)
     private val remoteOwner = viewModelScope.launch(Dispatchers.IO) {
@@ -498,8 +537,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                     remote = null
                     handled = request
                     // Kapı doluysa sunucu açılamaz; adres boş kalır.
-                    if (request.enabled && request === remoteRequest) {
-                        remote = runCatching { PhoneRemote(getApplication(), prefs) }.getOrNull()
+                    if (request.enabled) synchronized(remotePrefsLock) {
+                        if (request === remoteRequest) remote = runCatching { PhoneRemote(getApplication(), prefs) }.getOrNull()
                     }
                 }
                 if (request !== remoteRequest) {

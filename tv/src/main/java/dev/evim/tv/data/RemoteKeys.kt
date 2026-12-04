@@ -24,6 +24,15 @@ sealed interface KeyTarget {
 class RemoteKeys(private val context: Context) {
     private val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    internal fun backupValues(): Map<String, Any?> = sp.all.filterKeys { backupType(it) != null }
+
+    internal fun replaceBackupValues(values: Map<String, Any?>) = sp.replaceBackupValues(::backupType, values)
+
+    internal fun backupType(key: String): BackupPrefType? {
+        val code = key.toIntOrNull() ?: return null
+        return BackupPrefType.TEXT.takeIf { code > 0 && code.toString() == key && code !in RESERVED }
+    }
+
     val mappings: Map<Int, KeyTarget>
         get() = sp.all.mapNotNull { (key, value) ->
             val code = key.toIntOrNull() ?: return@mapNotNull null

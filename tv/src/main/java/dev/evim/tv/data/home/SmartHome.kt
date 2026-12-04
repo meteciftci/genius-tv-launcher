@@ -2,7 +2,9 @@ package dev.evim.tv.data.home
 
 import android.content.Context
 import androidx.compose.runtime.Immutable
+import dev.evim.tv.data.writeBackupAtomically
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 
@@ -37,7 +39,7 @@ fun HomeDevice.withName(name: String): HomeDevice = when (this) {
  * Anahtarlar kaynak kodda değil: akıllı ev panelinden hesapla eklenirken yazılır.
  */
 class SmartHome(private val context: Context) {
-    private val stored = File(context.filesDir, "home.json")
+    private val stored = configFile(context)
     private var tuya: Map<String, TuyaEntry> = emptyMap()
     private var dyson: Map<String, DysonEntry> = emptyMap()
     private var cameras: Map<String, CameraEntry> = emptyMap()
@@ -49,35 +51,43 @@ class SmartHome(private val context: Context) {
 
     val isConfigured: Boolean get() = tuya.isNotEmpty() || dyson.isNotEmpty() || cameras.isNotEmpty()
 
-    fun load() {
-        tuya = emptyMap()
-        dyson = emptyMap()
-        cameras = emptyMap()
-        if (!stored.exists()) return
-        val json = JSONObject(stored.readText())
+    fun load() = load(if (stored.exists()) JSONObject(stored.readText()) else JSONObject())
+
+    internal fun restoreBackup(config: JSONObject) {
+        load(config, replace = true)
+        lastScan = 0L
+        lastDysonScan = 0L
+        lastCameraScan = 0L
+    }
+
+    private fun load(json: JSONObject, replace: Boolean = false) {
         // Mama kapları artık desteklenmiyor: eski dosyalardaki kayıtları atlanır, dosyadan da silinir
-        val (feeders, tuyaItems) = json.optJSONArray("tuya").objects().partition { it.isFeeder() }
-        if (feeders.isNotEmpty()) stored.writeText(json.put("tuya", JSONArray(tuyaItems)).toString())
-        tuya = tuyaItems.associate { t ->
+        val (feeders, tuyaItems) = json.deviceList("tuya").partition { it.isFeeder() }
+        val nextTuya = tuyaItems.associate { t ->
             val category = t.optString("category")
             val entry = TuyaEntry(
-                name = t.getString("name"),
+                name = t.requiredText("name"),
                 // Eski dosyalarda tip yok; kategoriden çıkarılır
                 kind = t.optString("kind").let { kind -> TuyaKind.entries.firstOrNull { it.name == kind } } ?: kindOf(category),
                 switchDp = t.optString("switch_dp").ifEmpty { DP_RELAY },
-                device = TuyaDevice(t.getString("id"), t.optString("ip"), t.getString("local_key"), t.optString("version").ifEmpty { "3.3" }),
+                device = TuyaDevice(t.requiredText("id"), t.optString("ip"), t.requiredText("local_key"), t.optString("version").ifEmpty { "3.3" }),
             )
-            t.getString("id") to entry
+            t.requiredText("id") to entry
         }
-        cameras = json.optJSONArray("eufy").objects().associate { c ->
-            c.getString("id") to CameraEntry(c.getString("name"), EufyCamera(c.getString("ip"), c.getString("user"), c.getString("password")))
+        val nextCameras = json.deviceList("eufy").associate { c ->
+            c.requiredText("id") to CameraEntry(c.requiredText("name"), EufyCamera(c.requiredText("ip"), c.requiredText("user"), c.requiredText("password")))
         }
-        dyson = json.optJSONArray("dyson").objects().associate { d ->
-            d.getString("serial") to DysonEntry(
-                name = d.getString("name"),
-                device = DysonDevice(d.getString("serial"), d.getString("credential"), d.getString("product_type"), d.optString("ip")),
+        val nextDyson = json.deviceList("dyson").associate { d ->
+            d.requiredText("serial") to DysonEntry(
+                name = d.requiredText("name"),
+                device = DysonDevice(d.requiredText("serial"), d.requiredText("credential"), d.requiredText("product_type"), d.optString("ip")),
             )
         }
+        if (feeders.isNotEmpty()) json.put("tuya", JSONArray(tuyaItems))
+        if (replace || feeders.isNotEmpty()) stored.writeBackupAtomically(json.toString().toByteArray(Charsets.UTF_8))
+        tuya = nextTuya
+        cameras = nextCameras
+        dyson = nextDyson
     }
 
     /** Cihazı ayar dosyasından siler; anahtarı da onunla gider. */
@@ -279,6 +289,8 @@ class SmartHome(private val context: Context) {
     private class CameraEntry(val name: String, val camera: EufyCamera)
 
     companion object {
+        internal fun configFile(context: Context) = File(context.filesDir, "home.json")
+
         private const val DP_RELAY = "1"
         private const val RESCAN_MS = 3 * 60_000L
         private val RELAY_CATEGORIES = setOf("tdq", "kg", "cz", "pc")
@@ -295,5 +307,10 @@ class SmartHome(private val context: Context) {
 
         private fun JSONArray?.objects(): List<JSONObject> =
             if (this == null) emptyList() else (0 until length()).map { getJSONObject(it) }
+
+        private fun JSONObject.deviceList(key: String): List<JSONObject> =
+            if (has(key)) getJSONArray(key).objects() else emptyList()
+
+        private fun JSONObject.requiredText(key: String): String = get(key) as? String ?: throw JSONException(key)
     }
 }

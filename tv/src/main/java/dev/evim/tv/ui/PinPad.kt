@@ -1,6 +1,7 @@
 package dev.evim.tv.ui
 
 import android.view.KeyEvent
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,8 +46,8 @@ import dev.evim.tv.data.PinCheck
 import dev.evim.tv.data.PinLock
 
 /**
- * 4 haneli PIN girişi. Çoğu TV kumandasında rakam tuşu olmadığından ekrandaki tuş takımı yön tuşlarıyla
- * kullanılır; rakam tuşu olan kumandalarda doğrudan yazılır. Dördüncü rakamda kendiliğinden denetlenir.
+ * PIN girişi. Çoğu TV kumandasında rakam tuşu olmadığından ekrandaki tuş takımı yön tuşlarıyla
+ * kullanılır; rakam tuşu olan kumandalarda doğrudan yazılır. Son rakamda kendiliğinden denetlenir.
  * [create] ise yeni PIN iki kez istenir ve [check] kullanılmaz.
  */
 @Composable
@@ -56,6 +57,8 @@ fun PinDialog(
     onSuccess: (String) -> Unit,
     onDismiss: () -> Unit,
     create: Boolean = false,
+    length: Int = PinLock.LENGTH,
+    @StringRes createPrompt: Int = R.string.pin_create_first,
     check: (String) -> PinCheck = { PinCheck.OK },
 ) {
     var entered by remember { mutableStateOf("") }
@@ -83,14 +86,14 @@ fun PinDialog(
     }
 
     fun type(digit: Char) {
-        if (entered.length >= PinLock.LENGTH) return
+        if (entered.length >= length) return
         entered += digit
-        if (entered.length == PinLock.LENGTH) submit(entered)
+        if (entered.length == length) submit(entered)
     }
 
     val hint = when {
         !create -> subtitle
-        firstEntry == null -> stringResource(R.string.pin_create_first)
+        firstEntry == null -> stringResource(createPrompt)
         else -> stringResource(R.string.pin_create_confirm)
     }
 
@@ -109,7 +112,7 @@ fun PinDialog(
             ) {
                 PanelHeader(title, hint, Icons.Rounded.Lock)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
-                    repeat(PinLock.LENGTH) { i ->
+                    repeat(length) { i ->
                         Box(Modifier.size(14.dp).background(if (i < entered.length) Color.White else Color(0x33FFFFFF), CircleShape))
                     }
                 }

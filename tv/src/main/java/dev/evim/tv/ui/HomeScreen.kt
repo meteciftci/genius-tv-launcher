@@ -283,7 +283,7 @@ fun HomeScreen(vm: LauncherViewModel) {
             )
         }
         if (showFiles) {
-            FilesDialog(onInstalled = vm::refresh, onDismiss = { showFiles = false })
+            FilesDialog(vm, onDismiss = { showFiles = false })
         }
         if (showCleanup) CleanupDialog(onDismiss = { showCleanup = false })
         // Eski paket adıyla kurulu sürümden geçiş: Home'u devralıp eskisini kaldırmayı önerir

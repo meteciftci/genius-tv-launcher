@@ -24,6 +24,12 @@ object PinLock {
         return MessageDigest.isEqual(digest(decode(parts[0]), pin), decode(parts[1]))
     }
 
+    internal fun isValidHash(stored: String): Boolean {
+        val parts = stored.split(':', limit = 2)
+        return parts.size == 2 && runCatching { decode(parts[0]).size == 16 && decode(parts[1]).size == 32 }
+            .getOrDefault(false)
+    }
+
     private fun digest(salt: ByteArray, pin: String): ByteArray =
         MessageDigest.getInstance("SHA-256").run {
             update(salt)

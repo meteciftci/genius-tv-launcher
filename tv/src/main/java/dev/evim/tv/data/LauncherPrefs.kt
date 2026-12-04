@@ -8,6 +8,34 @@ import androidx.core.content.edit
 class LauncherPrefs(context: Context) {
     private val sp = context.getSharedPreferences("launcher", Context.MODE_PRIVATE)
 
+    internal fun backupValues(): Map<String, Any?> = sp.all.filterKeys { backupType(it) != null }
+
+    internal fun replaceBackupValues(values: Map<String, Any?>) = sp.replaceBackupValues(::backupType, values)
+
+    // Kurulum bayrağı, yoksayılan güncelleme ve uyku zamanlayıcısı bu TV'de kalır.
+    internal fun backupType(key: String): BackupPrefType? = when (key) {
+        KEY_ORDER, KEY_PIN, KEY_REMOTE_TOKEN, KEY_DEVICE_ORDER, KEY_TUYA_USER_CODE,
+        KEY_CITY, KEY_REGION -> BackupPrefType.TEXT
+        KEY_HIDDEN, KEY_LOCKED -> BackupPrefType.TEXT_SET
+        KEY_REMOTE_ENABLED -> BackupPrefType.BOOLEAN
+        KEY_REMOTE_PORT, KEY_WIDGET_LIMIT -> BackupPrefType.INT
+        KEY_LAT, KEY_LON -> BackupPrefType.FLOAT
+        else -> when {
+            key.startsWith(COLOR_PREFIX) -> BackupPrefType.INT
+            key.startsWith(DEVICE_NAME_PREFIX) -> BackupPrefType.TEXT
+            else -> null
+        }
+    }
+
+    internal fun validateBackupValues(values: Map<String, Any?>) {
+        (values[KEY_PIN] as? String)?.let { require(PinLock.isValidHash(it)) }
+        (values[KEY_REMOTE_TOKEN] as? String)?.let { require(it.matches(Regex("[0-9a-f]{24}"))) }
+        (values[KEY_REMOTE_PORT] as? Int)?.let { require(it in 1..65535) }
+        (values[KEY_WIDGET_LIMIT] as? Int)?.let { require(it > 0) }
+        (values[KEY_LAT] as? Float)?.let { require(it in -90f..90f) }
+        (values[KEY_LON] as? Float)?.let { require(it in -180f..180f) }
+    }
+
     var order: List<String>
         get() = sp.getString(KEY_ORDER, "").orEmpty().split(',').filter { it.isNotBlank() }
         set(value) = sp.edit { putString(KEY_ORDER, value.joinToString(",")) }
@@ -117,11 +145,13 @@ class LauncherPrefs(context: Context) {
         get() = sp.getString(KEY_TUYA_USER_CODE, "").orEmpty()
         set(value) = sp.edit { putString(KEY_TUYA_USER_CODE, value) }
 
-    private fun colorKey(packageName: String) = "color_$packageName"
+    private fun colorKey(packageName: String) = COLOR_PREFIX + packageName
 
-    private fun nameKey(key: String) = "device_name_$key"
+    private fun nameKey(key: String) = DEVICE_NAME_PREFIX + key
 
     private companion object {
+        const val COLOR_PREFIX = "color_"
+        const val DEVICE_NAME_PREFIX = "device_name_"
         const val KEY_ORDER = "order"
         const val KEY_HIDDEN = "hidden"
         const val KEY_LOCKED = "locked"

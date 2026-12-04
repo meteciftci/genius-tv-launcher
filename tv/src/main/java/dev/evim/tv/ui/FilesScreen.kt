@@ -60,7 +60,9 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import dadb.AdbAuthException
+import dev.evim.tv.LauncherViewModel
 import dev.evim.tv.R
+import dev.evim.tv.data.Backup
 import dev.evim.tv.data.FileEntry
 import dev.evim.tv.data.FileKind
 import dev.evim.tv.data.FileStore
@@ -76,6 +78,7 @@ private sealed interface FilesOverlay {
     data class Rename(val entry: FileEntry) : FilesOverlay
     data class Delete(val entry: FileEntry) : FilesOverlay
     data class Install(val entry: FileEntry) : FilesOverlay
+    data class Restore(val file: File) : FilesOverlay
     data class Play(val file: File) : FilesOverlay
     data class Images(val files: List<File>, val start: Int) : FilesOverlay
     data object Cleanup : FilesOverlay
@@ -88,7 +91,7 @@ private sealed interface FilesOverlay {
  * launcher'ın içinde açılır; APK'lar onaydan sonra ADB ile kurulur.
  */
 @Composable
-fun FilesDialog(onInstalled: () -> Unit, onDismiss: () -> Unit) {
+fun FilesDialog(vm: LauncherViewModel, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val store = remember { FileStore(context) }
     val scope = rememberCoroutineScope()
@@ -139,8 +142,12 @@ fun FilesDialog(onInstalled: () -> Unit, onDismiss: () -> Unit) {
             }
             FileKind.APK -> overlay = FilesOverlay.Install(entry)
             FileKind.OTHER -> {
-                val intent = store.openWithIntent(entry.file)
-                if (intent != null) store.start(intent) else note = context.getString(R.string.files_cannot_open)
+                if (Backup.isBackupFile(entry.file)) {
+                    overlay = FilesOverlay.Restore(entry.file)
+                } else {
+                    val intent = store.openWithIntent(entry.file)
+                    if (intent != null) store.start(intent) else note = context.getString(R.string.files_cannot_open)
+                }
             }
         }
     }
@@ -290,9 +297,23 @@ fun FilesDialog(onInstalled: () -> Unit, onDismiss: () -> Unit) {
         is FilesOverlay.Install -> InstallPanel(
             entry = o.entry,
             install = { withContext(Dispatchers.IO) { runCatching { store.install(o.entry.file) }.isSuccess } },
-            onInstalled = onInstalled,
+            onInstalled = vm::refresh,
             onDismiss = { overlay = null },
         )
+        is FilesOverlay.Restore -> {
+            var authorized by remember(o) { mutableStateOf(!vm.hasPin) }
+            if (authorized) {
+                BackupDialog(vm, initialFile = o.file, onDismiss = { overlay = null })
+            } else {
+                PinDialog(
+                    title = stringResource(R.string.pin_enter_title),
+                    subtitle = null,
+                    check = vm::checkPin,
+                    onSuccess = { authorized = true },
+                    onDismiss = { overlay = null },
+                )
+            }
+        }
         is FilesOverlay.Play -> MediaPlayerDialog(o.file, onDismiss = { overlay = null })
         is FilesOverlay.Images -> ImageViewerDialog(o.files, o.start, onDismiss = { overlay = null })
         FilesOverlay.Cleanup -> CleanupDialog(onDismiss = {

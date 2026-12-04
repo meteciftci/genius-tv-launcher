@@ -15,7 +15,14 @@ import dev.evim.tv.R
 import java.io.File
 
 /** Dosyalar ekranındaki bir depolama alanı: dahili hafıza ya da takılı USB bellek. */
-data class StorageRoot(val dir: File, val label: String, val removable: Boolean, val freeBytes: Long, val totalBytes: Long)
+data class StorageRoot(
+    val dir: File,
+    val label: String,
+    val removable: Boolean,
+    val freeBytes: Long,
+    val totalBytes: Long,
+    val writable: Boolean = true,
+)
 
 enum class FileKind { FOLDER, VIDEO, AUDIO, IMAGE, APK, OTHER }
 
@@ -49,10 +56,10 @@ class FileStore(private val context: Context) {
         }
     }
 
-    fun roots(): List<StorageRoot> {
+    fun roots(includeReadOnly: Boolean = false): List<StorageRoot> {
         val storage = context.getSystemService(StorageManager::class.java)
         return storage.storageVolumes
-            .filter { it.state == Environment.MEDIA_MOUNTED }
+            .filter { it.state == Environment.MEDIA_MOUNTED || (includeReadOnly && it.state == Environment.MEDIA_MOUNTED_READ_ONLY) }
             .mapNotNull { volume ->
                 val dir = volumeDir(volume) ?: return@mapNotNull null
                 val stat = runCatching { StatFs(dir.path) }.getOrNull()
@@ -63,6 +70,7 @@ class FileStore(private val context: Context) {
                     removable = volume.isRemovable,
                     freeBytes = stat?.availableBytes ?: 0,
                     totalBytes = stat?.totalBytes ?: 0,
+                    writable = volume.state == Environment.MEDIA_MOUNTED,
                 )
             }
     }
