@@ -6,9 +6,16 @@ import android.os.Build
 import dadb.AdbAuthException
 import dev.evim.tv.R
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.net.SocketTimeoutException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 
 /** Temizlikte önerilen ya da seçilebilen bir sistem uygulaması. */
 data class CleanupApp(
@@ -20,6 +27,8 @@ data class CleanupApp(
 )
 
 enum class AdbState { READY, NEEDS_PERMISSION, OFF }
+
+class SetupJournalException(cause: Throwable) : IOException("Kurulum kaydı okunamadı, yedek: setup.json.bak", cause)
 
 /**
  * İlk kurulum sihirbazı Home tuşu değişikliğini ve kaldırdığı sistem uygulamalarını files/setup.json'a yazar.
@@ -33,58 +42,80 @@ class Setup(private val context: Context) {
 
     // Bağlantı kurulup cevap gelmiyorsa TV izin soruyordur; hiç bağlanılamıyorsa hata ayıklama kapalıdır
     fun adbState(): AdbState = runCatching { adb.probe(); AdbState.READY }.getOrElse {
-        if (it is AdbAuthException || it is SocketTimeoutException) AdbState.NEEDS_PERMISSION else AdbState.OFF
+        val mayNeedPermission = generateSequence(it) { error -> error.cause }
+            .any { error -> error is AdbAuthException || error is SocketTimeoutException }
+        if (mayNeedPermission) AdbState.NEEDS_PERMISSION else AdbState.OFF
     }
 
     val isXiaomi: Boolean get() = Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true)
 
     /** Kaldırılabilir olarak bilinen ve bu TV'de hâlâ yüklü olanlar; önerilenler önce. */
     fun cleanupCandidates(): List<CleanupApp> {
-        val installed = adb.shell("pm list packages --user 0").lines().map { it.removePrefix("package:").trim() }.toSet()
-        val wifiOwners = adb.shell("dumpsys wifi | grep 'cname='; true").lines()
-            .filter { it.contains("mostRecentlyConnected=true") }
-            .mapNotNull { Regex("cname=(\\S+)").find(it)?.groupValues?.get(1) }
-            .toSet()
+        val installed = installedPackages()
+        val wifiOwners = currentWifiOwners()
         val known = (if (isXiaomi) XIAOMI else emptyMap()) + COMMON
         return known.filterKeys { it in installed }.map { (pkg, recommended) ->
             CleanupApp(pkg, label(pkg), recommended, ownsCurrentWifi = pkg in wifiOwners)
         }.sortedWith(compareByDescending<CleanupApp> { it.recommended }.thenBy { it.label })
     }
 
-    /** Seçilenleri kaldırır; kaldırılabilenleri kaydeder ve sayısını döner. */
-    fun removeApps(packages: List<String>): Int {
+    /** Seçilenleri kaldırır ve kaldırılan paketleri döner. */
+    fun removeApps(packages: List<String>): Set<String> = synchronized(journalLock) {
         val log = read()
         val removed = log.optJSONArray(KEY_REMOVED).strings().toMutableSet()
-        var count = 0
-        for (pkg in packages) {
-            if (runCatching { adb.shell("pm uninstall -k --user 0 $pkg") }.getOrNull()?.contains("Success") == true) {
-                removed += pkg
-                count++
+        val pending = log.optJSONArray(KEY_PENDING_REMOVALS).strings().toMutableSet()
+        val completed = mutableSetOf<String>()
+        for (pkg in packages.distinct()) {
+            // Komutla son kayıt arasında süreç kesilirse geri alma bekleyen paketi de görür.
+            val newlyPending = pending.add(pkg)
+            if (newlyPending) write(log.put(KEY_PENDING_REMOVALS, JSONArray(pending)))
+            val owners = runCatching { currentWifiOwners() }.getOrNull()
+            if (owners == null || pkg in owners) {
+                if (newlyPending) pending.remove(pkg)
+            } else {
+                val success = runCatching { adb.shell("pm uninstall -k --user 0 $pkg") }
+                    .getOrNull()?.lineSequence()?.any { it.trim() == "Success" } == true
+                // Bağlantı koptuysa komut TV'de tamamlanmış olabilir.
+                val stillInstalled = if (success) false else runCatching { pkg in installedPackages() }.getOrNull()
+                if (stillInstalled == false) {
+                    removed += pkg
+                    completed += pkg
+                }
+                if (stillInstalled != null) pending.remove(pkg)
             }
+            write(log.put(KEY_REMOVED, JSONArray(removed)).put(KEY_PENDING_REMOVALS, JSONArray(pending)))
         }
-        write(log.put(KEY_REMOVED, JSONArray(removed)))
-        return count
+        completed
     }
 
-    val removedApps: List<String> get() = read().optJSONArray(KEY_REMOVED).strings()
+    private fun currentWifiOwners(): Set<String> =
+        wifiNetworkOwners(adb).filter { (_, current) -> current }.map { (owner, _) -> owner }.toSet()
 
-    /** Kaldırılan uyku ayarları adımını geri almak için eski kaydı denetler. */
-    private val hasLegacySettings: Boolean get() = read().has(KEY_SETTINGS)
+    private fun installedPackages(): Set<String> =
+        adb.shell("pm list packages --user 0").lines().map { it.removePrefix("package:").trim() }.toSet()
 
-    fun recordHome() = write(read().put(KEY_HOME, true))
+    val removedApps: List<String> get() = synchronized(journalLock) { read().optJSONArray(KEY_REMOVED).strings() }
 
-    val changedHome: Boolean get() = read().optBoolean(KEY_HOME)
+    fun switchHome(homeSwitch: HomeSwitch) = synchronized(journalLock) {
+        val log = read()
+        homeSwitch.toGenius()
+        write(log.put(KEY_HOME, true))
+    }
 
-    val hasChanges: Boolean get() = removedApps.isNotEmpty() || hasLegacySettings || changedHome
+    val hasChanges: Boolean
+        get() = synchronized(journalLock) {
+            val log = read()
+            log.removalsToUndo().isNotEmpty() || log.has(KEY_SETTINGS) || log.optBoolean(KEY_HOME)
+        }
 
     /**
      * Kaldırılan uygulamaları geri getirir ve önceki sürümlerden kalan uyku ayarlarını geri yükler.
      * [includeHome] ise Home tuşu da Google TV'ye verilir (kaldırma bunu zaten kendisi yapar).
      */
-    fun undo(includeHome: Boolean) {
+    fun undo(includeHome: Boolean) = synchronized(journalLock) {
         val log = read()
         val failed = mutableListOf<String>()
-        log.optJSONArray(KEY_REMOVED).strings().forEach { pkg ->
+        log.removalsToUndo().forEach { pkg ->
             if (runCatching { adb.shell("cmd package install-existing $pkg") }.isFailure) failed += pkg
         }
         log.optJSONObject(KEY_SETTINGS)?.let { saved ->
@@ -105,14 +136,50 @@ class Setup(private val context: Context) {
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES)).toString()
     }.getOrDefault(pkg)
 
-    private fun read(): JSONObject = runCatching { JSONObject(file.readText()) }.getOrDefault(JSONObject())
+    private fun read(): JSONObject {
+        if (!file.exists()) return JSONObject()
+        val bytes = file.readBytes()
+        try {
+            val parser = JSONTokener(bytes.toString(Charsets.UTF_8))
+            val log = parser.nextValue() as? JSONObject ?: throw JSONException("Kurulum kaydı nesne olmalı")
+            if (parser.nextClean() != '\u0000') throw JSONException("Kurulum kaydının sonunda fazladan veri var")
+            for (key in listOf(KEY_REMOVED, KEY_PENDING_REMOVALS)) {
+                if (log.has(key)) log.getJSONArray(key).strings()
+            }
+            if (log.has(KEY_SETTINGS)) log.getJSONObject(KEY_SETTINGS)
+            if (log.has(KEY_HOME)) log.getBoolean(KEY_HOME)
+            return log
+        } catch (error: JSONException) {
+            val backup = File(file.parentFile, "${file.name}.bak")
+            if (!backup.exists()) writeAtomically(backup, bytes)
+            throw SetupJournalException(error)
+        }
+    }
 
-    private fun write(json: JSONObject) = file.writeText(json.toString())
+    private fun write(json: JSONObject) = writeAtomically(file, json.toString().toByteArray())
+
+    private fun writeAtomically(destination: File, bytes: ByteArray) {
+        val temp = File.createTempFile(destination.name, ".tmp", destination.parentFile)
+        try {
+            FileOutputStream(temp).use { stream ->
+                stream.write(bytes)
+                stream.fd.sync()
+            }
+            Files.move(temp.toPath(), destination.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+        } finally {
+            temp.delete()
+        }
+    }
+
+    private fun JSONObject.removalsToUndo(): Set<String> =
+        (optJSONArray(KEY_REMOVED).strings() + optJSONArray(KEY_PENDING_REMOVALS).strings()).toSet()
 
     private fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else (0 until length()).map { getString(it) }
 
     private companion object {
+        val journalLock = Any()
         const val KEY_REMOVED = "removed"
+        const val KEY_PENDING_REMOVALS = "pendingRemovals"
         const val KEY_SETTINGS = "settings"
         const val KEY_HOME = "home"
 

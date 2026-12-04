@@ -43,7 +43,9 @@ import dev.evim.tv.LauncherViewModel
 import dev.evim.tv.R
 import dev.evim.tv.data.AdbState
 import dev.evim.tv.data.CleanupApp
+import dev.evim.tv.data.SetupJournalException
 import dev.evim.tv.data.SwitchCheck
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -212,7 +214,7 @@ private fun AdbStep(vm: LauncherViewModel, focus: FocusRequester, onReady: (Bool
 private fun HomeStep(vm: LauncherViewModel, focus: FocusRequester, onNext: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
-    var erasesNetworks by remember { mutableStateOf(false) }
+    var ready by remember { mutableStateOf<SwitchCheck.Ready?>(null) }
 
     StepText(stringResource(R.string.wizard_home_title), stringResource(R.string.home_to_genius_body))
     if (vm.geniusIsHome) {
@@ -225,17 +227,18 @@ private fun HomeStep(vm: LauncherViewModel, focus: FocusRequester, onNext: () ->
             when {
                 failure != null -> error = failure
                 check is SwitchCheck.Blocked -> error = R.string.home_blocked
-                check is SwitchCheck.Ready -> erasesNetworks = check.erasesOtherNetworks
+                check is SwitchCheck.Ready -> ready = check
             }
         }
     }
-    if (erasesNetworks) Status(stringResource(R.string.home_erases_networks), EvimColors.Warning)
+    if (ready == null && error == null) Status(stringResource(R.string.wizard_home_checking), EvimColors.Accent)
+    if (ready?.erasesOtherNetworks == true) Status(stringResource(R.string.home_erases_networks), EvimColors.Warning)
     error?.let { Status(stringResource(it), EvimColors.Danger) }
     if (busy) Status(stringResource(R.string.working), EvimColors.Accent)
     // Odak "Atla"da başlar: Home tuşunu almak isteyerek yapılmalı
     Actions {
         PillButton(stringResource(R.string.wizard_skip), Modifier.focusRequester(focus), onClick = onNext)
-        if (error == null) {
+        if (ready != null && error == null) {
             PillButton(stringResource(R.string.wizard_home_do), primary = true) {
                 if (busy) return@PillButton
                 busy = true
@@ -254,12 +257,22 @@ private fun CleanupStep(vm: LauncherViewModel, focus: FocusRequester, onNext: ()
     var checked by remember { mutableStateOf(emptySet<String>()) }
     var removedBefore by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
+    var loadAttempt by remember { mutableStateOf(0) }
+    var loadError by remember { mutableStateOf<Int?>(null) }
+    var removalError by remember { mutableStateOf<Int?>(null) }
+    var failed by remember { mutableStateOf(emptySet<String>()) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) {
-        removedBefore = vm.removedSetupAppCount()
-        val list = runCatching { vm.cleanupCandidates() }.getOrDefault(emptyList())
-        checked = list.filter { it.recommended && !it.ownsCurrentWifi }.map { it.packageName }.toSet()
-        apps = list
+    LaunchedEffect(loadAttempt) {
+        try {
+            removedBefore = vm.removedSetupAppCount()
+            val list = vm.cleanupCandidates()
+            checked = list.filter { it.recommended && !it.ownsCurrentWifi }.map { it.packageName }.toSet()
+            apps = list
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            loadError = if (error is SetupJournalException) vm.errorText(error) else R.string.wizard_cleanup_load_failed
+        }
     }
 
     StepText(
@@ -269,7 +282,18 @@ private fun CleanupStep(vm: LauncherViewModel, focus: FocusRequester, onNext: ()
     )
     if (removedBefore > 0) Status(stringResource(R.string.wizard_cleanup_done, removedBefore), EvimColors.Online)
     val list = apps
+    val failure = loadError
     when {
+        failure != null -> {
+            Status(stringResource(failure), EvimColors.Danger)
+            Actions {
+                PillButton(stringResource(R.string.tuya_retry), Modifier.focusRequester(focus), primary = true) {
+                    loadError = null
+                    loadAttempt++
+                }
+                PillButton(stringResource(R.string.wizard_skip), onClick = onNext)
+            }
+        }
         list == null -> {
             Status(stringResource(R.string.working), EvimColors.Accent)
             Actions { PillButton(stringResource(R.string.wizard_skip), Modifier.focusRequester(focus), onClick = onNext) }
@@ -284,6 +308,7 @@ private fun CleanupStep(vm: LauncherViewModel, focus: FocusRequester, onNext: ()
             Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
                 list.forEachIndexed { index, app ->
                     val note = when {
+                        app.packageName in failed -> stringResource(R.string.wizard_cleanup_remove_failed)
                         app.ownsCurrentWifi -> stringResource(R.string.wizard_cleanup_wifi)
                         app.recommended -> stringResource(R.string.wizard_cleanup_recommended)
                         else -> null
@@ -297,19 +322,36 @@ private fun CleanupStep(vm: LauncherViewModel, focus: FocusRequester, onNext: ()
                             .then(if (index == 0) Modifier.focusRequester(focus) else Modifier)
                             .then(if (index == list.lastIndex) Modifier.focusProperties { down = remove } else Modifier),
                     ) {
-                        if (app.ownsCurrentWifi) return@ListRow
+                        if (busy || app.ownsCurrentWifi) return@ListRow
                         checked = if (app.packageName in checked) checked - app.packageName else checked + app.packageName
                     }
                 }
             }
+            removalError?.let { Status(stringResource(it), EvimColors.Danger) }
             if (busy) Status(stringResource(R.string.working), EvimColors.Accent)
             Actions {
                 PillButton(stringResource(R.string.wizard_cleanup_do, checked.size), Modifier.focusRequester(remove), primary = true) {
                     if (busy || checked.isEmpty()) return@PillButton
+                    val selected = checked
                     busy = true
+                    removalError = null
                     scope.launch {
-                        vm.removeApps(checked.toList())
-                        onNext()
+                        try {
+                            val removed = vm.removeApps(selected.toList())
+                            failed = (failed - removed) + (selected - removed)
+                            if (failed.isEmpty()) {
+                                onNext()
+                            } else {
+                                apps = list.filterNot { it.packageName in removed }
+                                checked = selected - removed
+                            }
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            removalError = vm.errorText(error)
+                        } finally {
+                            busy = false
+                        }
                     }
                 }
                 PillButton(stringResource(R.string.wizard_skip), onClick = onNext)

@@ -86,9 +86,12 @@ fun SettingsDialog(
     LaunchedEffect(step) { runCatching { first.requestFocus() } }
     // Sihirbazın geri alınabilecek bir şey yapıp yapmadığı; geri alma ve kaldırma adımları buna göre değişir
     var setupChanged by remember { mutableStateOf(false) }
+    var setupError by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(step) {
-        setupChanged = vm.hasSetupChanges()
+        val result = vm.hasSetupChanges()
+        setupChanged = result.getOrDefault(false)
+        setupError = result.exceptionOrNull()?.let(vm::errorText)
     }
 
     fun go(next: Step) {
@@ -412,6 +415,7 @@ fun SettingsDialog(
             }
             if (busy) PanelNote(stringResource(R.string.working), EvimColors.Accent)
             error?.let { PanelNote(stringResource(it)) }
+            setupError?.takeIf { it != error }?.let { PanelNote(stringResource(it)) }
         }
     }
 }

@@ -22,10 +22,12 @@ import dev.evim.tv.data.Updater
 import dev.evim.tv.data.City
 import dev.evim.tv.data.DemoMode
 import dev.evim.tv.data.HomeSwitch
+import dev.evim.tv.data.HomeSwitchBlockedException
 import dev.evim.tv.data.LegacyApp
 import dev.evim.tv.data.AdbState
 import dev.evim.tv.data.CleanupApp
 import dev.evim.tv.data.Setup
+import dev.evim.tv.data.SetupJournalException
 import dev.evim.tv.data.SwitchCheck
 import dev.evim.tv.data.Forecast
 import dev.evim.tv.data.LauncherApp
@@ -59,6 +61,7 @@ import kotlinx.coroutines.coroutineScope
 import dev.evim.tv.data.home.withName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -480,10 +483,42 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Telefonun açacağı adres; kapalıysa ya da TV ağa bağlı değilse null. */
     var remoteUrl by mutableStateOf<String?>(null)
         private set
-    private var phoneRemote: PhoneRemote? = null
+    private class RemoteRequest(val enabled: Boolean)
+
+    @Volatile private var remoteRequest = RemoteRequest(remoteEnabled)
+    private val remoteUpdates = Channel<Unit>(Channel.CONFLATED)
+    private val remoteOwner = viewModelScope.launch(Dispatchers.IO) {
+        var remote: PhoneRemote? = null
+        var handled: RemoteRequest? = null
+        try {
+            for (signal in remoteUpdates) {
+                val request = remoteRequest
+                if (request !== handled) {
+                    remote?.close()
+                    remote = null
+                    handled = request
+                    // Kapı doluysa sunucu açılamaz; adres boş kalır.
+                    if (request.enabled && request === remoteRequest) {
+                        remote = runCatching { PhoneRemote(getApplication(), prefs) }.getOrNull()
+                    }
+                }
+                if (request !== remoteRequest) {
+                    remote?.close()
+                    remote = null
+                    continue
+                }
+                val url = remote?.url
+                withContext(Dispatchers.Main.immediate) {
+                    if (request === remoteRequest) remoteUrl = url
+                }
+            }
+        } finally {
+            remote?.close()
+        }
+    }
 
     init {
-        if (remoteEnabled) startRemote()
+        if (remoteEnabled) refreshRemoteUrl()
     }
 
     fun toggleRemote(on: Boolean) {
@@ -495,30 +530,24 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Yeni anahtar üretir; eski adresi ve telefondaki yer imlerini geçersiz kılar. */
     fun resetRemote() {
         prefs.remoteToken = PhoneRemote.newToken()
-        stopRemote()
-        startRemote()
+        if (remoteEnabled) startRemote()
     }
 
     private fun startRemote() {
-        if (phoneRemote != null) return
-        viewModelScope.launch(Dispatchers.IO) {
-            // Kapı doluysa (önceki süreç kapanmamışsa) sunucu açılamaz; adres boş kalır
-            val remote = runCatching { PhoneRemote(getApplication(), prefs) }.getOrNull()
-            phoneRemote = remote
-            remoteUrl = remote?.url
-        }
+        remoteRequest = RemoteRequest(true)
+        remoteUrl = null
+        refreshRemoteUrl()
     }
 
     /** Adres açılışta ağ henüz yokken boş kalmış olabilir; pencere açıkken yenilenir. */
     fun refreshRemoteUrl() {
-        val remote = phoneRemote ?: return
-        viewModelScope.launch(Dispatchers.IO) { remoteUrl = remote.url }
+        remoteUpdates.trySend(Unit)
     }
 
     private fun stopRemote() {
-        phoneRemote?.close()
-        phoneRemote = null
+        remoteRequest = RemoteRequest(false)
         remoteUrl = null
+        refreshRemoteUrl()
     }
 
     /** [target] null ise tuş eski hâline döner. */
@@ -547,8 +576,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    if (enabled) homeSwitch.toGenius() else homeSwitch.toGoogle()
-                    if (enabled && fromWizard) setup.recordHome()
+                    when {
+                        !enabled -> homeSwitch.toGoogle()
+                        fromWizard -> setup.switchHome(homeSwitch)
+                        else -> homeSwitch.toGenius()
+                    }
                 }
             }
             geniusIsHome = homeSwitch.isGeniusHome
@@ -592,6 +624,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { sleepTimer.cancel() }.exceptionOrNull()?.let(::errorText)
 
     override fun onCleared() {
+        remoteOwner.cancel()
         sleepTimerObserver.close()
         super.onCleared()
     }
@@ -607,12 +640,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun cleanupCandidates(): List<CleanupApp> = withContext(Dispatchers.IO) { setup.cleanupCandidates() }
 
-    suspend fun removeApps(packages: List<String>): Int =
+    suspend fun removeApps(packages: List<String>): Set<String> =
         withContext(Dispatchers.IO) { setup.removeApps(packages) }.also { refresh() }
 
     suspend fun removedSetupAppCount(): Int = withContext(Dispatchers.IO) { setup.removedApps.size }
 
-    suspend fun hasSetupChanges(): Boolean = withContext(Dispatchers.IO) { setup.hasChanges }
+    suspend fun hasSetupChanges(): Result<Boolean> = withContext(Dispatchers.IO) {
+        runCatching { setup.hasChanges }
+    }
 
     suspend fun undoSetup(): Int? {
         val error = runCatching { withContext(Dispatchers.IO) { setup.undo(includeHome = true) } }.exceptionOrNull()
@@ -622,7 +657,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     @StringRes
-    private fun errorText(error: Throwable): Int = when (error) {
+    internal fun errorText(error: Throwable): Int = when (error) {
+        is HomeSwitchBlockedException -> R.string.home_blocked
+        is SetupJournalException -> R.string.setup_journal_unreadable
         is AdbAuthException -> R.string.adb_needs_permission
         is AdbConnectException -> R.string.adb_off
         else -> R.string.action_failed

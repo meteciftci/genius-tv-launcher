@@ -15,6 +15,17 @@ sealed interface SwitchCheck {
     data class Ready(val erasesOtherNetworks: Boolean) : SwitchCheck
 }
 
+class HomeSwitchBlockedException : IllegalStateException()
+
+/** Kayıtlı Wi-Fi ağlarını kaydeden paketler ve son bağlanılan ağın işareti. */
+internal fun wifiNetworkOwners(adb: LocalAdb): List<Pair<String, Boolean>> {
+    val ownerPattern = Regex("cname=(\\S+)")
+    return adb.shell("dumpsys wifi").lineSequence().mapNotNull { line ->
+        val owner = ownerPattern.find(line)?.groupValues?.get(1) ?: return@mapNotNull null
+        owner to line.contains("mostRecentlyConnected=true")
+    }.toList()
+}
+
 /**
  * Home tuşunu Genius TV Launcher ile Google TV arasında değiştirir (tools/mibox/ana_ekran.sh'nin uygulama içi hali).
  * Google TV kendi ana ekranı açıkken başka launcher'ları yok sayar; bu yüzden kapatılır (kaldırılmaz).
@@ -40,21 +51,17 @@ class HomeSwitch(private val context: Context) {
      * biri kaydettiyse geçiş yapılmaz; başka ağlar silinecekse kullanıcıya söylenir.
      */
     fun check(): SwitchCheck {
-        // Her kayıtlı ağın bir satırı var: "cname=<kaydeden> ... mostRecentlyConnected=<true|false>"
-        val lines = adb.shell("dumpsys wifi | grep 'cname='; true").lines()
-        val owners = lines.mapNotNull { line ->
-            val owner = Regex("cname=(\\S+)").find(line)?.groupValues?.get(1) ?: return@mapNotNull null
-            owner to line.contains("mostRecentlyConnected=true")
-        }
-        val current = owners.filter { it.second }.map { it.first }.toSet()
-        if (current.any { it in GOOGLE_PACKAGES }) return SwitchCheck.Blocked
-        return SwitchCheck.Ready(erasesOtherNetworks = owners.any { it.first in GOOGLE_PACKAGES })
+        val owners = wifiNetworkOwners(adb).filter { (owner, _) -> owner in GOOGLE_PACKAGES }
+        if (owners.any { (_, current) -> current }) return SwitchCheck.Blocked
+        return SwitchCheck.Ready(erasesOtherNetworks = owners.isNotEmpty())
     }
 
     fun toGenius() {
         // applicationId paket adından (dev.evim.tv) farklı olduğu için ".MainActivity" kısaltması kullanılamaz
         val self = ComponentName(context, MainActivity::class.java).flattenToShortString()
         val installed = installedPackages(adb)
+        // Onay ekranı açıkken ağ değişmiş olabilir.
+        if (check() == SwitchCheck.Blocked) throw HomeSwitchBlockedException()
         adb.shell("cmd package set-home-activity $self")
         if (SETUP_PACKAGE in installed) adb.shell("pm disable-user --user 0 $SETUP_PACKAGE")
         STOCK_HOMES.filter { it.substringBefore('/') in installed }.forEach { adb.shell("pm disable-user --user 0 ${it.substringBefore('/')}") }

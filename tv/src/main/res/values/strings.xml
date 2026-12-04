@@ -229,6 +229,8 @@
     <string name="wizard_cleanup_generic">Common apps</string>
     <string name="wizard_cleanup_body">Apps are removed for this TV\'s user, not deleted; you can bring them back from Genius settings. Recommended ones are selected.</string>
     <string name="wizard_cleanup_none">None of the known removable apps are installed.</string>
+    <string name="wizard_cleanup_load_failed">Couldn’t load the apps. Try again.</string>
+    <string name="wizard_cleanup_remove_failed">Couldn’t remove this app</string>
     <string name="wizard_cleanup_done">%d apps were removed earlier.</string>
     <string name="wizard_cleanup_recommended">recommended</string>
     <string name="wizard_cleanup_wifi">saved your Wi-Fi network, kept</string>
@@ -256,6 +258,8 @@
     <string name="home_to_genius_body">Google TV\'s home screen and its setup app are turned off, not removed. The screensaver stays.</string>
     <string name="home_erases_networks">Some Wi-Fi networks saved by Google TV\'s setup will be erased. The network you\'re connected to stays.</string>
     <string name="home_blocked">Google TV\'s setup saved the Wi-Fi network you\'re connected to, and turning it off would erase it. Forget the network in Settings, connect again, then try once more.</string>
+    <string name="wizard_home_checking">Checking who saved the Wi-Fi network…</string>
+    <string name="setup_journal_unreadable">Couldn’t read the setup record. A copy was saved as setup.json.bak.</string>
     <string name="home_to_google_title">Give the Home button back to Google TV?</string>
     <string name="home_to_google_body">Google TV\'s home screen and its setup app are turned back on.</string>
     <string name="switch_confirm">Switch</string>

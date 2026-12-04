@@ -6,7 +6,6 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
-import dadb.Dadb
 import java.io.Closeable
 import java.io.DataInputStream
 import java.net.ServerSocket
@@ -26,7 +25,7 @@ class PhoneRemote(private val context: Context, private val prefs: LauncherPrefs
     private val server = ServerSocket(prefs.remotePort).also { prefs.remotePort = it.localPort }
     private val main = Handler(Looper.getMainLooper())
     private val adb = LocalAdb(context)
-    private var connection: Dadb? = null
+    private val adbClient = LocalAdb.ShellClient()
     @Volatile private var open = true
 
     /** Telefonun açacağı adres; TV ev ağına bağlı değilse null. */
@@ -82,7 +81,7 @@ class PhoneRemote(private val context: Context, private val prefs: LauncherPrefs
     private fun type(text: String): Boolean {
         val latch = java.util.concurrent.CountDownLatch(1)
         main.post {
-            runCatching {
+            if (open) runCatching {
                 context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("genius", text))
             }
             latch.countDown()
@@ -111,29 +110,13 @@ class PhoneRemote(private val context: Context, private val prefs: LauncherPrefs
         return codes.chunked(40).all { send("input keyevent ${it.joinToString(" ")}") }
     }
 
-    /** Bağlantı açık tutulur; koptuysa bir kez yeniden kurulur. */
-    @Synchronized
-    private fun send(command: String): Boolean {
-        repeat(2) {
-            val ok = runCatching {
-                val dadb = connection ?: adb.connect().also { connection = it }
-                dadb.shell(command).exitCode == 0
-            }.getOrElse {
-                runCatching { connection?.close() }
-                connection = null
-                false
-            }
-            if (ok) return true
-        }
-        return false
-    }
+    private fun send(command: String): Boolean =
+        open && runCatching { adb.shell(command, adbClient) }.isSuccess
 
-    @Synchronized
     override fun close() {
         open = false
         runCatching { server.close() }
-        runCatching { connection?.close() }
-        connection = null
+        runCatching { adbClient.close() }
     }
 
     companion object {

@@ -215,6 +215,8 @@
     <string name="wizard_cleanup_generic">Yaygın uygulamalar</string>
     <string name="wizard_cleanup_body">Uygulamalar silinmez, bu TV\'nin kullanıcısı için kaldırılır; Genius ayarlarından geri getirilebilir. Önerilenler seçili geldi.</string>
     <string name="wizard_cleanup_none">Bilinen kaldırılabilir uygulamaların hiçbiri yüklü değil.</string>
+    <string name="wizard_cleanup_load_failed">Uygulamalar yüklenemedi. Tekrar deneyin.</string>
+    <string name="wizard_cleanup_remove_failed">Bu uygulama kaldırılamadı</string>
     <string name="wizard_cleanup_done">Daha önce %d uygulama kaldırıldı.</string>
     <string name="wizard_cleanup_recommended">önerilir</string>
     <string name="wizard_cleanup_wifi">Wi-Fi ağınızı kaydetmiş, korunuyor</string>
@@ -242,6 +244,8 @@
     <string name="home_to_genius_body">Google TV ana ekranı ve kurulum sihirbazı kapatılır, kaldırılmaz. Ekran koruyucu yerinde kalır.</string>
     <string name="home_erases_networks">Google TV kurulumunun kaydettiği bazı Wi-Fi ağları silinecek. Bağlı olduğunuz ağ kalır.</string>
     <string name="home_blocked">Bağlı olduğunuz Wi-Fi ağını Google TV kurulumu kaydetmiş; kapatılırsa ağ silinir. Ayarlar\'da ağı unutup yeniden bağlanın, sonra tekrar deneyin.</string>
+    <string name="wizard_home_checking">Wi-Fi ağını hangi uygulamanın kaydettiği denetleniyor…</string>
+    <string name="setup_journal_unreadable">Kurulum kaydı okunamadı. Bir kopyası setup.json.bak olarak saklandı.</string>
     <string name="home_to_google_title">Home tuşu Google TV\'ye dönsün mü?</string>
     <string name="home_to_google_body">Google TV ana ekranı ve kurulum sihirbazı yeniden açılır.</string>
     <string name="switch_confirm">Değiştir</string>
