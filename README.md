@@ -56,7 +56,7 @@ Tam sürümde üst şeritten **Evim → Cihaz ekle**'yi açın. Henüz cihaz yok
 ## Güvenlik
 
 - Cihazlar **ev ağından** yönetilir. Tuya ve MyDyson hesabıyla giriş, cihaz hesaptan eklenirken veya yeniden bağlanırken kullanılır.
-- Hesap şifreleri ve bulut jetonları yalnızca giriş sırasında kullanılır. Yerel kontrol için gereken cihaz bilgileri (Tuya `local_key`, Dyson MQTT şifresi, Eufy RTSP parolası) TV'de, uygulamanın özel depolamasında durur.
+- Hesap şifreleri ve bulut jetonları yalnızca giriş sırasında kullanılır. Yerel kontrol için gereken cihaz bilgileri (Tuya `local_key`, Dyson MQTT şifresi, Eufy RTSP parolası) TV'de, uygulamanın özel depolamasında Android Keystore anahtarıyla (AES-256-GCM) şifreli olarak durur. Mevcut kayıtlar güncellemeden sonraki ilk açılışta otomatik taşınır, cihazları yeniden eklemek gerekmez; Keystore anahtarı kaybolursa uygulama cihazları yeniden eklemenizi ister.
 - **Launcher'ın ADB bağlantısı TV'nin içinde kalır** (`127.0.0.1:5555`). Tüm işlemler tek bir paylaşılan bağlantıyı kullandığından **Her zaman izin ver** işaretlendiğinde TV izni bir kez ister. Launcher kaldırıldıktan sonra da **Geliştirici seçenekleri**'nden USB hata ayıklama izinlerini iptal edebilirsiniz.
 - **Kumanda tuşları** için bir erişilebilirlik servisi tuş basışlarını yakalar. Ekran içeriği okunmaz. Tarayıcıdan kumanda ve dosya alma, yerel ağda eşleşme anahtarı içeren bağlantılar kullanır ve isteklerin yerel adresten ve aynı kaynaktan geldiğini doğrular.
 - **Yedekler**: Akıllı evi içeren yedekler en az 8 karakterlik bir parolayla şifrelenir (PBKDF2 + AES-256-GCM). Akıllı evsiz yedekler şifresiz JSON olarak kaydedilir ancak PIN özetini ve telefon kumandası anahtarını içerebileceğinden başkalarıyla paylaşılmamalıdır.

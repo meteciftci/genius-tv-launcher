@@ -56,7 +56,7 @@ In the full edition, open **Home → Add device** from the top bar. If there are
 ## Security
 
 - Devices are controlled **over your home network**. Tuya and MyDyson account sign-ins are used when adding or reconnecting a device through its account.
-- Account passwords and cloud tokens are used during sign-in only. The device credentials needed for local control (Tuya `local_key`, Dyson MQTT password, Eufy RTSP password) stay in the app's private storage on the TV.
+- Account passwords and cloud tokens are used during sign-in only. The device credentials needed for local control (Tuya `local_key`, Dyson MQTT password, Eufy RTSP password) stay in the app's private storage on the TV, encrypted with an Android Keystore key (AES-256-GCM). Existing records are migrated automatically on the first launch after the update, so devices don't need to be re-added; if the Keystore key is lost, the app asks you to add the devices again.
 - **The launcher's ADB connection stays inside the TV** (`127.0.0.1:5555`). Actions share a single connection, so ticking **Always allow** once keeps the TV from prompting repeatedly. In **Developer options** you can revoke USB debugging authorizations, including after uninstalling the launcher.
 - **Remote buttons** uses an accessibility service for key events. It doesn't read screen content. The browser remote and file receiver use links with a pairing token on your local network and verify the host and origin of requests.
 - **Backups**: Backups that include smart home are encrypted with a password of at least 8 characters (PBKDF2 + AES-256-GCM). Backups without smart home are saved as unencrypted JSON, but can still contain your PIN hash and phone remote token, so keep them private.
